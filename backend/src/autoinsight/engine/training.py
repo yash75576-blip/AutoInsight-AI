@@ -99,7 +99,7 @@ def create_experiment(
             "constant_target", f"{target} needs at least two different values to predict."
         )
 
-    times = convert(table[time_column], "date") if time_column else None
+    times = _read_times(table[time_column], types[time_column].type) if time_column else None
     if times is not None:
         without_time = int((usable & times.isna()).sum())
         usable &= times.notna()
@@ -136,6 +136,15 @@ def create_experiment(
         rows_without_target=without_target,
         rows_without_time=without_time,
     )
+
+
+def _read_times(column: pd.Series, column_type: str) -> pd.Series:
+    """Read when each row happened. Dates work, and so do numbers such as 1, 2, 3 or a year."""
+    for kind in ("date", "number") if column_type == "date" else ("number", "date"):
+        times = convert(column, kind).replace([np.inf, -np.inf], np.nan)
+        if times.notna().any():
+            return times
+    raise DatasetError("unreadable_time", f"{column.name} has no dates or numbers to order by.")
 
 
 def default_models(task: Task, seed: int = 0) -> dict[str, object]:
