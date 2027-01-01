@@ -1,6 +1,6 @@
 # Study A test spec
 
-Status: draft by Person B, 1 January 2027, with Yash's five changes. Final once we both approve it.
+Status: draft by Person B, 1 January 2027, revised after Yash's reviews. Final once we both approve.
 
 **Question:** does our engine find the right cause and the right fix more often than two simpler
 methods, when all of them raise the same share of false alarms?
@@ -24,7 +24,8 @@ Each dataset gets a label when it is made, and the label is never edited after s
 
 **Clean tables** have a straight-line relationship, even, independent and normal noise, and no
 planted extreme rows. No table in any case has strongly overlapping columns (every VIF is below 5),
-because that would be a second problem missing from the label.
+because that would be a second problem missing from the label. So this study does not measure how
+well any method detects overlapping columns.
 
 **No clues in the data.** Every table has the same kind of `time` column and neutral input names
 (`x1`, `x2`), and file names do not reveal the case.
@@ -32,8 +33,7 @@ because that would be a second problem missing from the label.
 ## What every method receives
 
 - `time` counts the rows: 1, 2, 3 and so on. It gives the order only and is never an input.
-- Our engine gets `time_column="time"` and also `leave_out={"time"}`. Without the second, the engine
-  uses the column as an input if the rows are shuffled or the numbers have gaps.
+- Our engine gets `time_column="time"` and also `leave_out={"time"}`.
 - All methods use the engine's development rows, in time order. With a time column, those are the
   earliest 80%. Table sizes in the results count these rows.
 
@@ -76,8 +76,35 @@ scoring code. Yash reviews them all.
 If several fire, the smallest p-value is the cause. Alarms without a p-value (redundant columns,
 Cook's distance, VIF) are the cause only if no p-value test fires. Ties go to the higher row.
 
-**3. Based on McGuirk, Driscoll and Alwang (1993).** Individual and joint tests. The exact rules go
-here, and are committed before anyone sees a score. *To do after reading the full paper.*
+**3. Combined tests.** Our own fixed rules, using standard individual and joint tests. Earlier work
+recommends this kind of testing: McGuirk, Driscoll and Alwang (1993), and
+[Spanos (2018)](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf),
+section 5.1.1. We cite both, but do not claim to reproduce either. These rules were written before
+any results.
+
+Fit the straight-line model and keep its errors. Then:
+
+1. **Average.** Regress the errors on the inputs, the *curve terms* (the square of each number and
+   the product of each pair) and the *link term* (the previous row's error). Test the curve and link
+   terms jointly. If p < c, test each group alone in the same regression. The smaller p-value names
+   `shape` or `time`.
+2. **Correct and repeat.** Add the named group to the model and do step 1 again, with the group that
+   is left. For the link, add the previous row's target and inputs.
+3. **Spread.** Regress the squared errors of the current model on the inputs and their squares, and
+   test them jointly (Koenker's version). If p < c, name `spread`.
+4. **Normality and extreme rows, last.** Only if steps 1 and 3 are now quiet, run Shapiro-Wilk and
+   the studentised residual test from method 2 on the current model.
+5. **Fixed limits.** Check redundant columns, Cook's distance and VIF on the first model, with
+   method 2's limits.
+
+The first problem named is the cause. If step 4 finds two, the smaller p-value comes first. Limits
+from step 5 are the cause only if nothing else fires. The fixes are those of method 2, except that
+`shape` gets `interaction` if the products have a smaller p-value than the squares.
+
+- Step 1 uses standard errors that allow for uneven noise (HC3). Otherwise uneven noise could look
+  like a curve, and this method would lose unfairly.
+- Products are left out when there are fewer than 20 rows per term.
+- Spanos also tests for trends over time. We leave them out, because no case has one.
 
 **Extra comparison: [heteroTests](https://cran.r-project.org/package=heteroTests) 0.17.0 (R).** It
 runs its two default tests, White's and Koenker's, and names `spread` when either has p < c. It has
@@ -99,10 +126,10 @@ name a curve, and the report must say so.
 - Also report extra findings: problems named that were not planted.
 - Tables with several causes come later. Score `findings` against the whole list for those.
 
-**Cut-offs.** For each table size, each method gets the largest `c` that reports a problem in at
-most 5% of calibration tables. If a method cannot get down to 5%, raise the shared rate for all
-methods at that size to the lowest rate they can all reach. Do this before opening the final set,
-then check the rate on the final clean tables.
+**Cut-offs.** For each table size, try `c` at 0.0005, 0.0010 and so on up to 0.05. Each method gets
+the largest `c` that reports a problem in at most 5% of calibration tables. If a method cannot get
+down to 5%, raise the shared rate for all methods at that size to the lowest rate they can all
+reach. Do this before opening the final set, then check the rate on the final clean tables.
 
 This 5% is for a whole method. The plan's 3% to 7% target is for each single check.
 
@@ -115,11 +142,15 @@ measured to about ±5.5 points.
 1. Approve this spec.
 2. Build and share the practice data.
 3. Write, review and commit methods 2 and 3, the heteroTests script and the scoring code, using
-   practice data only. Person B's code does not change after this step.
+   practice data only. Put the Git tag `study-a-methods` on it. Person B's code does not change
+   after this step.
 4. Make the calibration and final sets, and publish the fingerprint.
-5. Freeze the engine, both rival methods, the heteroTests script and the scoring code with one Git
-   tag. Check that Person B's code is unchanged since step 3.
+5. Freeze the engine, both rival methods, the heteroTests script and the scoring code with the Git
+   tag `study-a-freeze`. Check that Person B's code is unchanged since `study-a-methods`.
 6. Set the cut-offs and publish them.
 7. Run the final set once, and publish everything.
 
-If a bug forces a change to any frozen code, fix it, make a new final set, and report both runs.
+The two tags let anyone check the order.
+
+If a bug forces a change to any frozen code, fix it, make a new final set, set the cut-offs again
+before running it, and report both runs.
