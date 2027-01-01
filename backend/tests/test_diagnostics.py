@@ -204,6 +204,18 @@ def test_false_alarms_on_clean_data_are_near_five_percent():
     assert ((alarms / 300 > 0.015) & (alarms / 300 < 0.09)).all(), alarms / 300
 
 
+def test_a_lower_alpha_gives_fewer_false_alarms():
+    """Needed to compare methods at the same overall false-alarm rate."""
+    usual = strict = 0
+    for seed in range(150):
+        design = problem("clean", n=300, seed=seed)
+        usual += diagnose_design(design, ordered=True).root_cause is not None
+        strict += diagnose_design(design, ordered=True, alpha=0.01).root_cause is not None
+    assert 0.08 < usual / 150 < 0.32
+    assert strict / 150 < 0.10
+    assert diagnose_design(problem("curve"), alpha=0.001).root_cause == "shape"
+
+
 def test_exact_copies_are_dropped_and_named():
     rng = np.random.default_rng(0)
     a, b = rng.normal(size=(2, 200))

@@ -73,6 +73,27 @@ seeing them. The fair test is Person B's separate simulated data (Study A).
 **Several checks together raise more false alarms.** Each check is wrong about 5% of the time on
 clean data, so at least one of the four p-value checks fires on 18% to 20% of clean tables.
 
+To compare the engine with other methods fairly, use `diagnose(experiment, alpha=...)`. A lower
+`alpha` makes every check stricter. Choose it on separate clean data, so that each method raises
+the same share of false alarms overall. The VIF and Cook's distance limits do not depend on it.
+
+## Names used in the results
+
+Labels for simulated data need to match these:
+
+| Cause | Names of its fixes |
+|---|---|
+| `redundant_columns` | `drop_columns` |
+| `shape` | `squared_terms`, `spline`, `log_target`, `interaction` |
+| `spread` | `robust_standard_errors`, `weighted_least_squares`, `log_target` |
+| `time` | `lagged_features` |
+| `influence` | `inspect_rows` |
+| `normality` | `bootstrap_intervals` |
+| `collinearity` | `drop_columns`, `ridge` |
+
+The engine names one `root_cause`, but `findings` lists every problem it believes is real. With
+several planted causes, score `findings` against the whole list and `root_cause` separately.
+
 ## Questions an interviewer might ask
 
 - A curve sets off Breusch-Pagan. Why would weighted least squares be the wrong fix?

@@ -27,7 +27,7 @@ from autoinsight.engine.linear import (
 )
 from autoinsight.engine.training import Experiment
 
-ALPHA = 0.05  # the false-alarm rate each check aims for
+ALPHA = 0.05  # the false-alarm rate each check aims for, unless the caller asks for another
 ROWS_PER_COLUMN = 5  # fewer than this and the tests cannot be trusted
 HIGH_VIF = 10
 ROWS_PER_EXTRA = 20  # rows needed per column before products of columns are tested too
@@ -87,8 +87,12 @@ class Diagnosis:
         return asdict(self)
 
 
-def diagnose(experiment: Experiment) -> Diagnosis:
-    """Uses development rows only. The test set stays locked."""
+def diagnose(experiment: Experiment, *, alpha: float = ALPHA) -> Diagnosis:
+    """Uses development rows only. The test set stays locked.
+
+    `alpha` is the false-alarm rate of each check. Several checks run, so the chance that at least
+    one fires on clean data is higher. Lower `alpha` to compare methods at the same overall rate.
+    """
     if experiment.task != "regression":
         raise DatasetError("not_regression", "These checks are only available for regression.")
     rows = experiment.split.development
@@ -97,7 +101,9 @@ def diagnose(experiment: Experiment) -> Diagnosis:
         rows = rows[np.argsort(experiment.times.iloc[rows].to_numpy(), kind="stable")]
     design = build_design(experiment.features.iloc[rows], experiment.target[rows])
     steps = bool(ordered and experiment.times.iloc[rows].is_unique)
-    return diagnose_design(design, rows, ordered=steps, shared_times=ordered and not steps)
+    return diagnose_design(
+        design, rows, ordered=steps, shared_times=ordered and not steps, alpha=alpha
+    )
 
 
 def diagnose_design(
@@ -106,6 +112,7 @@ def diagnose_design(
     *,
     ordered: bool = False,
     shared_times: bool = False,
+    alpha: float = ALPHA,
 ) -> Diagnosis:
     rows = np.arange(len(design.y)) if rows is None else rows
     findings: list[Finding] = []
@@ -137,22 +144,22 @@ def diagnose_design(
         )
 
     # A handful of rows can bend the line and set off every other test, so look for them first.
-    suspects = influential_rows(design)
+    suspects = influential_rows(design, alpha)
     trimmed = _without(design, suspects)
 
     # Step 2. Is the relationship a straight line?
     shape = shape_tests(design)
     record("shape", 2, shape)
     current, shape_fixed = design, True
-    if _alarm(shape):
-        if suspects.any() and not _alarm(shape_tests(trimmed)):
+    if _alarm(shape, alpha):
+        if suspects.any() and not _alarm(shape_tests(trimmed), alpha):
             symptoms.append(_symptom("shape", "influence", shape))
         else:
-            finding, current = _fix_shape(design, shape)
+            finding, current = _fix_shape(design, shape, alpha)
             findings.append(finding)
             shape_fixed = bool(finding.remedies[0].solved)
             # The rows that looked extreme beside a straight line may fit the curve.
-            suspects = influential_rows(current)
+            suspects = influential_rows(current, alpha)
             trimmed = _without(current, suspects)
 
     # Step 3. Is the noise even?
@@ -160,16 +167,16 @@ def diagnose_design(
     record("spread", 3, before)
     after = before if current is design else spread_tests(current)
     steady = current
-    if _alarm(after):
-        if suspects.any() and not _alarm(spread_tests(trimmed)):
+    if _alarm(after, alpha):
+        if suspects.any() and not _alarm(spread_tests(trimmed), alpha):
             symptoms.append(_symptom("spread", "influence", before))
         else:
-            finding, steady = _fix_spread(current, after)
+            finding, steady = _fix_spread(current, after, alpha)
             finding.provisional = not shape_fixed
             findings.append(finding)
             # Large errors are normal where the noise is large, so judge the rows again.
-            suspects = influential_rows(steady)
-    elif _alarm(before):
+            suspects = influential_rows(steady, alpha)
+    elif _alarm(before, alpha):
         symptoms.append(_symptom("spread", "shape", before))
 
     # Step 4. Are errors linked over time?
@@ -177,13 +184,17 @@ def diagnose_design(
         before = time_tests(design)
         record("time", 4, before)
         after = before if current is design else time_tests(current)
-        if _alarm(after) and suspects.any() and not _alarm(time_tests(_without(current, suspects))):
+        if (
+            _alarm(after, alpha)
+            and suspects.any()
+            and not _alarm(time_tests(_without(current, suspects)), alpha)
+        ):
             symptoms.append(_symptom("time", "influence", before))
-        elif _alarm(after):
-            finding = _fix_time(current, after)
+        elif _alarm(after, alpha):
+            finding = _fix_time(current, after, alpha)
             finding.provisional = not shape_fixed
             findings.append(finding)
-        elif _alarm(before):
+        elif _alarm(before, alpha):
             symptoms.append(_symptom("time", "shape", before))
     else:
         reason = (
@@ -196,7 +207,7 @@ def diagnose_design(
     # Step 5. Do a few rows control the result?
     record("influence", 5, [Test("Rows that move the result", int(suspects.sum()), None)])
     if suspects.any():
-        findings.append(_influence_finding(steady, suspects, rows))
+        findings.append(_influence_finding(steady, suspects, rows, alpha))
 
     # Step 6. Are the errors roughly normal?
     if len(design.y) > MAX_SHAPIRO_ROWS:
@@ -206,11 +217,11 @@ def diagnose_design(
         record("normality", 6, before)
         clean = _without(steady, suspects)
         after = before if clean is design else normality_tests(clean)
-        if _alarm(after):
+        if _alarm(after, alpha):
             finding = _normality_finding(clean, after)
             finding.provisional = not shape_fixed
             findings.append(finding)
-        elif _alarm(before):
+        elif _alarm(before, alpha):
             cause = next((f.check for f in findings if f.step > 1), "influence")
             symptoms.append(_symptom("normality", cause, before))
 
@@ -331,7 +342,7 @@ def normality_tests(design: Design) -> list[Test]:
     return [Test("Shapiro-Wilk", float(result.statistic), float(result.pvalue))]
 
 
-def influential_rows(design: Design) -> np.ndarray:
+def influential_rows(design: Design, alpha: float = ALPHA) -> np.ndarray:
     """Mark rows that are extreme and that also move the answer.
 
     A row is a candidate if its error is too large to be chance, allowing for the number of rows,
@@ -344,7 +355,7 @@ def influential_rows(design: Design) -> np.ndarray:
     measures = influence(fitted)
     n, count = len(design.y), len(fitted.params)
     p_values = 2 * stats.t.sf(np.abs(measures.outside_residual), n - count - 1)
-    marked = (p_values * n < ALPHA) | (measures.cooks_distance > 0.5)
+    marked = (p_values * n < alpha) | (measures.cooks_distance > 0.5)
     nobody = np.zeros(n, dtype=bool)
     if not marked.any() or marked.sum() > max(3, 0.02 * n):
         return nobody  # many extreme rows are a pattern, not a few odd rows
@@ -400,11 +411,11 @@ def _redundant_finding(design: Design, redundant: list[str]) -> Finding:
     )
 
 
-def _fix_shape(design: Design, tests: list[Test]) -> tuple[Finding, Design]:
+def _fix_shape(design: Design, tests: list[Test], alpha: float) -> tuple[Finding, Design]:
     """Try a few curves and keep the one that predicts unseen rows best."""
     before = cross_validated_error(design)
     squares = _squares(design)
-    curved = _curved_columns(design, squares)
+    curved = _curved_columns(design, squares, alpha)
     options: list[tuple[float, Remedy, Design]] = []
 
     def consider(name: str, description: str, changed: Design, log_target: bool = False) -> None:
@@ -414,7 +425,7 @@ def _fix_shape(design: Design, tests: list[Test]) -> tuple[Finding, Design]:
             replace(changed, y=design.y) if log_target else changed, log_target=log_target
         )
         retest = shape_tests(changed)
-        remedy = Remedy(name, description, retest, not _alarm(retest))
+        remedy = Remedy(name, description, retest, not _alarm(retest, alpha))
         change = 100 * (error / before - 1)
         remedy.effect = f"Prediction error on unseen rows changes by {change:+.1f}%."
         options.append((error, remedy, changed))
@@ -473,7 +484,7 @@ def _extra(option, simple_first: dict[str, int]) -> float:
     return 1 + 0.01 * simple_first[option[1].name]
 
 
-def _fix_spread(design: Design, tests: list[Test]) -> tuple[Finding, Design]:
+def _fix_spread(design: Design, tests: list[Test], alpha: float) -> tuple[Finding, Design]:
     fitted = design.fit()
     robust = np.sqrt(np.diag(robust_covariance(fitted)))
     change = np.abs(robust[1:] / fitted.bse[1:] - 1)
@@ -501,13 +512,13 @@ def _fix_spread(design: Design, tests: list[Test]) -> tuple[Finding, Design]:
             "weighted_least_squares",
             "Give noisy rows less weight (weighted least squares).",
             retest,
-            not _alarm(retest),
+            not _alarm(retest, alpha),
         )
     )
     if design.weights is None and (design.y > 0).all():
         logged = replace(design, y=np.log(design.y))
         retest = spread_tests(logged)
-        if not _alarm(retest) and not _alarm(shape_tests(logged)):
+        if not _alarm(retest, alpha) and not _alarm(shape_tests(logged), alpha):
             remedies.append(
                 Remedy("log_target", "Predict the logarithm of the target.", retest, True)
             )
@@ -526,7 +537,7 @@ def _fix_spread(design: Design, tests: list[Test]) -> tuple[Finding, Design]:
     return finding, weighted
 
 
-def _fix_time(design: Design, tests: list[Test]) -> Finding:
+def _fix_time(design: Design, tests: list[Test], alpha: float) -> Finding:
     residuals = design.fit().resid
     link = float(np.corrcoef(residuals[1:], residuals[:-1])[0, 1])
     # If each error carries over part of the last one, then adding the previous target and the
@@ -553,16 +564,18 @@ def _fix_time(design: Design, tests: list[Test]) -> Finding:
                 "Add the previous target and previous inputs, if they are known when predicting. "
                 "Score the model with a time-ordered split.",
                 retest,
-                not _alarm(retest),
+                not _alarm(retest, alpha),
             )
         ],
     )
 
 
-def _influence_finding(design: Design, marked: np.ndarray, rows: np.ndarray) -> Finding:
+def _influence_finding(
+    design: Design, marked: np.ndarray, rows: np.ndarray, alpha: float
+) -> Finding:
     shift = _largest_shift(design, marked)
     measures = influence(design.fit())
-    left = influential_rows(_without(design, marked))
+    left = influential_rows(_without(design, marked), alpha)
     count = int(marked.sum())
     return Finding(
         check="influence",
@@ -672,10 +685,10 @@ def _collinearity_finding(design: Design, vifs: dict[str, float], tests: list[Te
 # Helpers
 
 
-def _alarm(tests: list[Test]) -> bool:
+def _alarm(tests: list[Test], alpha: float = ALPHA) -> bool:
     """Running two tests doubles the chance of a false alarm, so each gets half the allowance."""
     p_values = [test.p_value for test in tests if test.p_value is not None]
-    return bool(p_values) and min(p_values) * len(p_values) < ALPHA
+    return bool(p_values) and min(p_values) * len(p_values) < alpha
 
 
 def _symptom(check: str, cause: str, tests: list[Test]) -> dict:
@@ -724,7 +737,7 @@ def _products(design: Design) -> dict[str, np.ndarray]:
     }
 
 
-def _curved_columns(design: Design, squares: dict[str, np.ndarray]) -> list[str]:
+def _curved_columns(design: Design, squares: dict[str, np.ndarray], alpha: float) -> list[str]:
     """Which squares matter, allowing for the number tried. If none stands out, take the best."""
     if not squares:
         return []
@@ -736,7 +749,7 @@ def _curved_columns(design: Design, squares: dict[str, np.ndarray]) -> list[str]
     spread = np.sqrt(np.diag(robust_covariance(fitted)))[-len(squares) :]
     sizes = np.abs(fitted.params[-len(squares) :]) / np.maximum(spread, 1e-300)
     p_values = 2 * stats.t.sf(sizes, max(fitted.df_resid, 1))
-    chosen = [name for name, p in zip(squares, p_values, strict=True) if p * len(squares) < ALPHA]
+    chosen = [name for name, p in zip(squares, p_values, strict=True) if p * len(squares) < alpha]
     return chosen or [squares[int(np.argmin(p_values))]]
 
 
