@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import pandas as pd
 
-from study_a.separate_tests import FIXES, Answer
+from study_a.separate_tests import FIXES, Answer, valid
 
 CASES = {"none", "shape", "spread"}  # the cases it is scored on
 SCRIPT = Path(__file__).with_suffix(".R")
@@ -26,11 +26,16 @@ class Evidence:
     koenker: float
 
 
-def find_evidence(tables: Mapping[str, tuple[pd.DataFrame, np.ndarray]]) -> dict[str, Evidence]:
+def find_evidence(
+    tables: Mapping[str, tuple[pd.DataFrame, np.ndarray]],
+) -> dict[str, Evidence | Answer]:
     """All tables at once, because starting R is slow.
 
-    Each ID has its inputs and target, which must be the development rows, in time order.
+    Each ID has its inputs and target, which must be the development rows, in time order. If
+    heteroTests fails on a table, its place holds a failed answer instead.
     """
+    if not tables:
+        return {}
     rscript = find_rscript()
     if rscript is None:
         raise FileNotFoundError("Rscript was not found. Install R, or set RSCRIPT to its path")
@@ -45,11 +50,15 @@ def find_evidence(tables: Mapping[str, tuple[pd.DataFrame, np.ndarray]]) -> dict
         found = pd.read_csv(result, dtype={"id": str}).set_index("id")
     if set(found.index) != set(tables) or not found.index.is_unique:
         raise RuntimeError("heteroTests did not return exactly one answer per table")
-    return {name: Evidence(row.white, row.koenker) for name, row in found.iterrows()}
+    return {
+        name: Evidence(row.white, row.koenker) if pd.isna(row.error) else Answer.failed(row.error)
+        for name, row in found.iterrows()
+    }
 
 
 def decide(evidence: Evidence, cutoff: float) -> Answer:
-    if min(evidence.white, evidence.koenker) < cutoff:
+    p_values = [valid(evidence.white, "white"), valid(evidence.koenker, "koenker")]
+    if min(p_values) < cutoff:
         return Answer("spread", FIXES["spread"], ("spread",))  # the fix is never scored
     return Answer(None, None, ())
 

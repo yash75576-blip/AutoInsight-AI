@@ -33,10 +33,16 @@ def test_matches_the_same_tests_in_python():
 
 
 @needs_r
-def test_stops_if_another_test_would_be_used():
+def test_one_failure_does_not_stop_the_rest():
     """White's test refuses fewer than 20 rows, and heteroTests would then use a different one."""
-    with pytest.raises(RuntimeError, match="another test was used instead of white"):
-        find_evidence({"small": split(make_table(np.random.default_rng(13), 18, "none"))})
+    rng = np.random.default_rng(13)
+    tables = {
+        "small": split(make_table(rng, 18, "none")),
+        "fine": split(make_table(rng, 50, "none")),
+    }
+    found = find_evidence(tables)
+    assert "another test was used instead of white" in found["small"].error
+    assert isinstance(found["fine"], Evidence)
 
 
 def test_either_test_is_enough():

@@ -49,6 +49,7 @@ def score(
     """Score one method. Each row is one score, for one case, form and table size.
 
     Forms are never combined, because the total would depend mostly on our mix of curves.
+    A failed answer names no cause or fix, so it scores as wrong, and as a false alarm if clean.
     The main table leaves `by_strength` off. The second table turns it on.
     """
     expected = [label["id"] for label in labels]
@@ -69,8 +70,9 @@ def score(
         if by_strength:
             setting += (label["strength"] or 0.0,)
         setting += (sizes[label["id"]],)
+        marks.setdefault((*setting, "failed"), []).append(answer.error is not None)
         if not truth:
-            marks.setdefault((*setting, "false_alarm"), []).append(bool(answer.findings))
+            marks.setdefault((*setting, "false_alarm"), []).append(answer.alarm)
             continue
         marks.setdefault((*setting, "correct_cause"), []).append(answer.cause in truth)
         extra = bool(set(answer.findings) - set(truth))
