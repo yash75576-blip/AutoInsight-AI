@@ -15,5 +15,7 @@ Status: draft for both of us to edit.
 ## What we should not say
 
 - That we discovered that single tests mislead. McGuirk, Driscoll and Alwang showed this in 1993.
+- That finding the source, changing the model and re-testing is a new method. Statisticians
+  already do it by hand. Our part is automating it and measuring how often it is right.
 - "First" or "novel", until the reading list in [paper-notes.md](research/paper-notes.md) is done.
 - That we detect all leakage. Some of it depends on facts only the user knows.

@@ -7,6 +7,8 @@ quoting it anywhere. The "Read" lines say how much of each source these notes re
 
 1. **"Individual tests mislead, so test in a better way" is not new.** McGuirk, Driscoll
    and Alwang showed it with simulations in 1993. We must cite them and not claim the idea.
+   Their approach also uses joint tests to help find the source, and re-runs the tests after
+   the model is changed. A person does those steps by hand.
 2. **Intelligent ML Studio leaves the clearest gap.** It gives rule-based advice but does
    not measure how often its rules are right. It lists that as future work, so the gap
    may close.
@@ -31,7 +33,8 @@ dataset (9,551 rows, one binary target).
 - How often its rules are right. Precision and recall on injected faults is future work.
 - Whether its advice helps. The suggested changes were not applied and re-run.
 - More than one dataset, seed or split, or any other AutoML system.
-- Columns that leak by meaning. The authors removed one such column by hand.
+- Columns that leak by meaning. In a separate Bike Sharing study, the authors removed two
+  columns by hand, `casual` and `registered`, because they add up to the target.
 
 We found no regression assumption tests, such as RESET or Breusch-Pagan, in it.
 
@@ -60,9 +63,10 @@ models did not perform meaningfully better than logistic regression in those fou
 - The form in real submissions. It was checked afterwards on the four flawed papers.
 - Any field in depth other than civil war prediction.
 
-### 3. Not All Data Leakage Is Equal (Sharma, arXiv, November 2026)
+### 3. Not All Data Leakage Is Equal (Sharma, arXiv, 2026)
 
-[Paper](https://arxiv.org/abs/2611.18598). Read: full text, by AI summary. It is a preprint.
+[Paper](https://arxiv.org/abs/2611.18598). Read: full text, by AI summary. It is a
+preprint: the PDF is dated 31 August 2026 and it was submitted to arXiv on 3 November 2026.
 
 **What it does.** Runs 600 paired comparisons: 8 datasets, 5 mistakes, 3 models, 5 splits.
 
@@ -74,8 +78,12 @@ models did not perform meaningfully better than logistic regression in those fou
 | Scaling before the split | -0.01 | -0.06 to 0.03 |
 | Median imputation before the split | -0.11 | -0.28 to 0.02 |
 
-Target encoding was worse with rare categories: 5.87 points at about 2 rows per category,
-against 0.61 at about 50.
+The target encoding and feature selection rows used columns the author added: a category
+unrelated to the target, and random noise features. Do not quote them as typical real-world
+effects.
+
+Target encoding was worse with rare categories. For logistic regression, the only model in
+this test, inflation was 5.87 points at about 2 rows per category and 0.61 at about 50.
 
 **What it did not test**
 
@@ -89,16 +97,17 @@ against 0.61 at about 50.
 
 | Work | Finds | Names the cause | Applies a fix and re-tests | Error rates |
 |---|---|---|---|---|
-| [McGuirk, Driscoll and Alwang, 1993](https://ideas.repec.org/a/oup/ajagec/v75y1993i4p1044-1055..html) (abstract only) | Regression misspecification, with individual and joint tests | Aims to avoid wrong conclusions | Not stated | Monte Carlo study |
+| [McGuirk, Driscoll and Alwang, 1993](https://ideas.repec.org/a/oup/ajagec/v75y1993i4p1044-1055..html) (abstract, plus a [later paper](https://vtechworks.lib.vt.edu/server/api/core/bitstreams/69a51824-9363-4d4d-b7ff-c45bb6180b3b/content) that applies the approach) | Regression misspecification, with individual and joint tests | Joint tests help a person find the source | By hand: change the model, then run the same tests again | Monte Carlo study |
 | [Spanos, 2018](https://econpapers.repec.org/RePEc:bla:jecsur:v:32:y:2018:i:2:p:541-577) (abstract only) | Misspecification, with joint tests | Not stated | Not stated | Not stated |
 | [Autometrics examples, 2020](https://www.nuffield.ox.ac.uk/economics/Papers/2020/2020W04_RobustDiscovery.pdf) | RESET, uneven variance, autocorrelation, normality | No, the researcher interprets | Tests are used in model selection; no automatic fix described | Yes, for choosing variables |
-| [gvlma](https://search.r-project.org/CRAN/refmans/gvlma/html/00gvlma.package.html) (R) | One global test and four directional tests | Partly | Not stated | Not stated |
+| [gvlma](https://search.r-project.org/CRAN/refmans/gvlma/html/00gvlma.package.html) (R) and its [2006 paper](https://pmc.ncbi.nlm.nih.gov/articles/pmid/20157621) | One global test and four directional tests | Partly. The paper treats the directional tests as guidelines | By hand, in the paper's examples | Yes: simulated false-alarm rates and power for the tests |
 | [rempsyc](https://cloud.r-project.org/web/packages/rempsyc/vignettes/assumptions.html) (R) | Normality, uneven variance, autocorrelation | No | No | Not stated |
 | [assumphelper](https://pypi.org/project/assumphelper/0.1.6/) (Python) | RESET, Breusch-Pagan, Shapiro-Wilk, Durbin-Watson | No | No, lists usual fixes | Not stated |
-| [Li and others, 2024](https://arxiv.org/abs/2411.01001) | Residual plot problems, by computer vision | No | No | Agreement with standard tests |
+| [Li and others, 2024](https://arxiv.org/abs/2411.01001) | Residual plot problems, by computer vision | No | No | No false-alarm rate. Agrees with standard tests in about 86% (uneven variance) and 80% (curves) of cases. Less sensitive than those tests, more sensitive than people reading plots |
 
-None of these pages describes a tool that names a cause, applies the fix, re-tests and
-reports how often it was right. That is a gap in a short search, not proof that nobody
+None of these sources describes software that does all of this automatically: name a cause,
+apply the fix, re-test, and report how often its first recommendation was right. Doing the
+steps by hand is established practice. That is a gap in a short search, not proof that nobody
 has done it.
 
 ## Still to read before claiming novelty
