@@ -18,6 +18,7 @@ from statsmodels.stats.stattools import durbin_watson
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.linear import (
     Design,
+    added_column_tests,
     build_design,
     cross_validated_error,
     fits_exactly,
@@ -30,10 +31,10 @@ from autoinsight.engine.training import Experiment
 ALPHA = 0.05  # the false-alarm rate each check aims for, unless the caller asks for another
 ROWS_PER_COLUMN = 5  # fewer than this and the tests cannot be trusted
 HIGH_VIF = 10
-ROWS_PER_EXTRA = 20  # rows needed per column before products of columns are tested too
 MAX_NUMBERS_FOR_PRODUCTS = 20
 MAX_SHAPIRO_ROWS = 5000  # SciPy warns that its p-value may be wrong above this
 RESAMPLES = 200
+FAR_OUT = 2  # standard deviations; the curve tests move values beyond this back to it
 
 Severity = Literal["low", "medium", "high"]
 
@@ -266,41 +267,67 @@ def _root_cause(findings: list[Finding], symptoms: list[dict]) -> str | None:
 
 
 def shape_tests(design: Design) -> list[Test]:
-    """Two views of a curve, both with standard errors that allow for uneven noise.
+    """Three views of a curve, all with standard errors that allow for uneven noise.
 
-    RESET looks for a curve along the prediction, which includes columns that work together. It
-    misses a U shape, because the straight line through a U is flat. Adding squares catches that.
-    With enough rows, products of two columns are added as well.
+    RESET looks for a curve along the prediction, which includes columns that work together. It can
+    miss a curve in one column, such as a U shape, because the straight line through a U is flat.
+    So each column's square and cube are tried too, and then each pair of columns multiplied.
+
+    Squares and cubes of a few far-out values are huge, so those rows alone could set off an alarm.
+    The tests therefore pull far-out values in first. The fixes use the real values.
     """
     if fits_exactly(design):
         return []
     guess = design.fit().fittedvalues
     tests = []
     if np.ptp(guess) > 1e-9:
-        guess = (guess - guess.mean()) / guess.std()
-        powers = {"prediction squared": guess**2, "prediction cubed": guess**3}
-        tests += _joint_test("Ramsey RESET", design, powers)
-    extra = _squares(design)
+        guess = _pull_in(guess)
+        statistic, p_value = added_column_tests(design, [np.column_stack([guess**2, guess**3])])[0]
+        tests.append(Test("Ramsey RESET", statistic, p_value))
+    tests += _clearest("Curve in one column", _curve_tests(design))
     if len(design.numeric) <= MAX_NUMBERS_FOR_PRODUCTS:
-        wider = extra | _products(design)
-        if len(design.y) >= ROWS_PER_EXTRA * (design.X.shape[1] + len(wider)):
-            extra = wider
-    if extra and len(design.y) >= ROWS_PER_COLUMN * (design.X.shape[1] + len(extra) + 1):
-        tests += _joint_test("Added curves", design, extra)
+        tests += _clearest("Product of two columns", _product_tests(design))
     return tests
 
 
-def _joint_test(name: str, design: Design, extra: dict[str, np.ndarray]) -> list[Test]:
-    """Do these extra columns, taken together, explain anything the model missed?"""
-    larger = design.extend(extra)
-    new = larger.X.shape[1] - design.X.shape[1]
-    fitted = larger.fit()
-    if new == 0 or fitted.df_resid < 1:
+def _pull_in(values: np.ndarray) -> np.ndarray:
+    return np.clip((values - values.mean()) / values.std(), -FAR_OUT, FAR_OUT)
+
+
+def _pulled_in(design: Design) -> dict[str, np.ndarray]:
+    return {
+        name: _pull_in(design.X[name].to_numpy())
+        for name in design.numeric
+        if np.ptp(design.X[name]) > 1e-9  # leaving rows out can make a column constant
+    }
+
+
+def _clearest(name: str, results: dict[str, tuple[float, float]]) -> list[Test]:
+    """The strongest of several tries. Its p-value is multiplied by the number of tries."""
+    if not results:
         return []
-    added = fitted.params[-new:]
-    covariance = robust_covariance(fitted)[-new:, -new:]
-    statistic = float(added @ np.linalg.pinv(covariance, hermitian=True) @ added) / new
-    return [Test(name, statistic, float(stats.f.sf(statistic, new, fitted.df_resid)))]
+    statistic, p_value = min(results.values(), key=lambda result: result[1])
+    return [Test(name, statistic, min(1.0, p_value * len(results)))]
+
+
+def _curve_tests(design: Design) -> dict[str, tuple[float, float]]:
+    """For each number, its square and cube together. A square can't see an S shape."""
+    curves = {
+        name: np.column_stack([values**2, values**3])
+        for name, values in _pulled_in(design).items()
+        if design.X[name].nunique() > 2
+    }
+    return dict(zip(curves, added_column_tests(design, list(curves.values())), strict=True))
+
+
+def _product_tests(design: Design) -> dict[str, tuple[float, float]]:
+    values = _pulled_in(design)
+    products = {
+        f"{first} x {second}": values[first] * values[second]
+        for first, second in combinations(values, 2)
+        if f"{first} x {second}" not in design.X
+    }
+    return dict(zip(products, added_column_tests(design, list(products.values())), strict=True))
 
 
 def spread_tests(design: Design) -> list[Test]:
@@ -414,8 +441,7 @@ def _redundant_finding(design: Design, redundant: list[str]) -> Finding:
 def _fix_shape(design: Design, tests: list[Test], alpha: float) -> tuple[Finding, Design]:
     """Try a few curves and keep the one that predicts unseen rows best."""
     before = cross_validated_error(design)
-    squares = _squares(design)
-    curved = _curved_columns(design, squares, alpha)
+    names = _curved_columns(design, alpha)
     options: list[tuple[float, Remedy, Design]] = []
 
     def consider(name: str, description: str, changed: Design, log_target: bool = False) -> None:
@@ -430,11 +456,10 @@ def _fix_shape(design: Design, tests: list[Test], alpha: float) -> tuple[Finding
         remedy.effect = f"Prediction error on unseen rows changes by {change:+.1f}%."
         options.append((error, remedy, changed))
 
-    if curved:
-        names = [name.removesuffix(" squared") for name in curved]
+    if names:
         with_squares = design.add(
-            {name: squares[name] for name in curved},
-            {name: name.removesuffix(" squared") for name in curved},
+            {f"{name} squared": design.X[name].to_numpy() ** 2 for name in names},
+            {f"{name} squared": name for name in names},
         )
         consider("squared_terms", f"Add a squared term for {_names(names)}.", with_squares)
         knots = {}
@@ -468,13 +493,13 @@ def _fix_shape(design: Design, tests: list[Test], alpha: float) -> tuple[Finding
         check="shape",
         step=2,
         message="The relationship is not a straight line"
-        + (f". The curve is clearest in {_names(names)}." if curved else "."),
+        + (f". The curve is clearest in {_names(names)}." if names else "."),
         tests=tests,
         severity=_level(gain, 0.02, 0.10),
         severity_measure="Drop in prediction error when a curve is allowed",
         severity_value=gain,
         affects=["predictions", "coefficients", "standard errors"],
-        columns=names if curved else [],
+        columns=names,
         remedies=remedies,
     )
     return finding, options[0][2] if options else design
@@ -728,29 +753,26 @@ def _squares(design: Design) -> dict[str, np.ndarray]:
     return powers
 
 
-def _products(design: Design) -> dict[str, np.ndarray]:
-    """Every pair of numbers multiplied together, except pairs already in the model."""
-    return {
-        f"{first} x {second}": design.X[first].to_numpy() * design.X[second].to_numpy()
-        for first, second in combinations(design.numeric, 2)
-        if f"{first} x {second}" not in design.X
-    }
+def _curved_columns(design: Design, alpha: float) -> list[str]:
+    """Which numbers bend, clearest first, allowing for how many were tried.
 
-
-def _curved_columns(design: Design, squares: dict[str, np.ndarray], alpha: float) -> list[str]:
-    """Which squares matter, allowing for the number tried. If none stands out, take the best."""
-    if not squares:
-        return []
-    larger = design.extend(squares)
-    squares = [name for name in larger.X if name in squares]
-    if not squares:
-        return []
-    fitted = larger.fit()
-    spread = np.sqrt(np.diag(robust_covariance(fitted)))[-len(squares) :]
-    sizes = np.abs(fitted.params[-len(squares) :]) / np.maximum(spread, 1e-300)
-    p_values = 2 * stats.t.sf(sizes, max(fitted.df_resid, 1))
-    chosen = [name for name, p in zip(squares, p_values, strict=True) if p * len(squares) < alpha]
-    return chosen or [squares[int(np.argmin(p_values))]]
+    Each one found is added to the model before looking for the next. Otherwise a straight column
+    that moves together with a bent one would look bent too. If none stands out, take the best.
+    """
+    chosen: list[str] = []
+    while True:
+        p_values = {name: p for name, (_, p) in _curve_tests(design).items() if name not in chosen}
+        if not p_values:
+            return chosen
+        best = min(p_values, key=p_values.get)
+        if p_values[best] * (len(p_values) + len(chosen)) >= alpha:
+            return chosen or [best]
+        chosen.append(best)
+        values = _pulled_in(design)[best]
+        curve = {f"{best} bent {power}": values**power for power in (2, 3)}
+        design = design.extend(curve)
+        if len(design.y) < ROWS_PER_COLUMN * (design.X.shape[1] + 3):
+            return chosen
 
 
 def _spline(design: Design, name: str) -> dict[str, np.ndarray]:
@@ -767,16 +789,14 @@ def _strongest_product(design: Design) -> dict[str, np.ndarray]:
     """The pair of numbers whose product best explains what the straight line missed."""
     if not 2 <= len(design.numeric) <= 2 * MAX_NUMBERS_FOR_PRODUCTS:
         return {}
-    residuals = design.fit().resid
-    links = {
-        name: abs(np.corrcoef(product, residuals)[0, 1])
-        for name, product in _products(design).items()
-        if np.ptp(product) > 1e-9
-    }
-    if not links:
+    results = {name: p for name, (_, p) in _product_tests(design).items() if p < 1}
+    if not results:
         return {}
-    best = max(links, key=links.get)
-    return {best: _products(design)[best]}
+    best = min(results, key=results.get)
+    first, second = next(
+        pair for pair in combinations(design.numeric, 2) if " x ".join(pair) == best
+    )
+    return {best: (design.X[first] * design.X[second]).to_numpy()}
 
 
 def _without(design: Design, marked: np.ndarray) -> Design:

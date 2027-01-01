@@ -9,6 +9,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 import pandas as pd
 import statsmodels.api as sm
+from scipy import stats
 from scipy.linalg import qr
 
 RARE_LEVEL = 10  # categories with fewer rows than this are joined into one
@@ -93,6 +94,46 @@ def robust_covariance(fitted) -> np.ndarray:
     scaled = np.where(free, fitted.resid / np.where(free, 1 - leverage, 1), 0)
     half = np.linalg.solve(R, (basis * scaled[:, None]).T)
     return half @ half.T
+
+
+def added_column_tests(design: Design, candidates: list[np.ndarray]) -> list[tuple[float, float]]:
+    """Would adding these columns explain anything the model missed? One answer per candidate.
+
+    Each candidate is tried alone, and can be several columns that are judged together. The result
+    is the same as refitting the larger model and testing the new columns with HC3 errors, but the
+    original model is solved only once. Gives the F statistic and the p-value.
+    """
+    exog = np.column_stack([np.ones(len(design.y)), design.X.to_numpy()])
+    root = np.ones(len(design.y)) if design.weights is None else np.sqrt(design.weights)
+    basis = np.linalg.qr(exog * root[:, None])[0]
+    target = design.y * root
+    residuals = target - basis @ (basis.T @ target)
+    leverage = (basis**2).sum(axis=1)
+
+    results = []
+    for columns in candidates:
+        columns = columns.reshape(len(root), -1) * root[:, None]
+        new = columns - basis @ (basis.T @ columns)  # what the model does not already contain
+        size = np.linalg.norm(columns, axis=0)
+        new = new[:, np.linalg.norm(new, axis=0) > 1e-7 * np.maximum(size, 1e-300)]
+        if new.shape[1]:
+            new = new / np.linalg.norm(new, axis=0)
+            values, vectors = np.linalg.eigh(new.T @ new)
+            kept = values > 1e-10
+            new = new @ vectors[:, kept] / np.sqrt(values[kept])  # at right angles, length 1
+        count = new.shape[1]
+        spare = len(root) - exog.shape[1] - count
+        if count == 0 or spare < 1:
+            results.append((0.0, 1.0))
+            continue
+        effect = new.T @ residuals
+        pull = leverage + (new**2).sum(axis=1)
+        free = pull < 1 - 1e-8  # as in robust_covariance
+        scaled = np.where(free, (residuals - new @ effect) / np.where(free, 1 - pull, 1), 0)
+        half = new * scaled[:, None]
+        statistic = float(effect @ np.linalg.pinv(half.T @ half, hermitian=True) @ effect) / count
+        results.append((statistic, float(stats.f.sf(statistic, count, spare))))
+    return results
 
 
 def build_design(features: pd.DataFrame, target: np.ndarray) -> Design:
