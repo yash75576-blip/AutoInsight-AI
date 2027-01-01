@@ -104,6 +104,10 @@ def create_experiment(
     if times is not None:
         without_time = int((usable & times.isna()).sum())
         usable &= times.notna()
+        if not pd.api.types.is_datetime64_any_dtype(times):
+            # A row number or a year only says which row came first. It must not become an input
+            # just because the rows are shuffled or a number is missing.
+            leave_out = {time_column, *leave_out}
     else:
         without_time = 0
 

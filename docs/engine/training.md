@@ -25,7 +25,9 @@ into 5 folds. Each model trains on 4 folds and is scored on the fifth, five time
 and be scored on its copy. IDs and free text are ignored when comparing rows, because models
 never see them. If two groups share an identical row, the groups are joined.
 
-The time column can hold dates, or numbers such as 1, 2, 3 or a year.
+The time column can hold dates, or numbers such as 1, 2, 3 or a year. Numbers are used only to put
+the rows in order, never as an input. Dates are also turned into inputs, as described below, because
+trends and seasons can help a prediction.
 
 **In a time split**, the first rows are only trained on and never scored, because nothing comes
 before them.
