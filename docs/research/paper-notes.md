@@ -12,10 +12,13 @@ quoting it anywhere. The "Read" lines say how much of each source these notes re
 2. **Our order of checks is not new either.** Spanos (2018) tests the average relationship and the
    spread of the noise with joint tests, and says normality should be tested last. He also writes
    that no systematic way to apply these tests has emerged. That is the gap we work on.
-3. **Intelligent ML Studio leaves the clearest gap.** It gives rule-based advice but does
+3. **Suggesting fixes and trying them in code is not new.** The R package heteroTests does it for
+   uneven noise. It does not check if a missed curve is the real cause, and we found no measure
+   of how often its advice is right. Those two points are where we differ.
+4. **Intelligent ML Studio leaves the clearest gap.** It gives rule-based advice but does
    not measure how often its rules are right. It lists that as future work, so the gap
    may close.
-4. **Neither leakage paper tests an automatic leakage detector.** Our leakage checks need
+5. **Neither leakage paper tests an automatic leakage detector.** Our leakage checks need
    their own measured error rates.
 
 ## The three core papers
@@ -104,12 +107,13 @@ this test, inflation was 5.87 points at about 2 rows per category and 0.61 at ab
 | [Spanos, 2018](https://econpapers.repec.org/RePEc:bla:jecsur:v:32:y:2018:i:2:p:541-577) ([full text](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf), most of it read by AI summary) | Misspecification, with joint tests | Says directional tests can point to the source | By hand, using judgement | Not stated |
 | [Autometrics examples, 2020](https://www.nuffield.ox.ac.uk/economics/Papers/2020/2020W04_RobustDiscovery.pdf) | RESET, uneven variance, autocorrelation, normality | No, the researcher interprets | Tests are used in model selection; no automatic fix described | Yes, for choosing variables |
 | [gvlma](https://search.r-project.org/CRAN/refmans/gvlma/html/00gvlma.package.html) (R) and its [2006 paper](https://pmc.ncbi.nlm.nih.gov/articles/pmid/20157621) | One global test and four directional tests | Partly. The paper treats the directional tests as guidelines | By hand, in the paper's examples | Yes: simulated false-alarm rates and power for the tests |
+| [heteroTests](https://github.com/cran/heteroTests) 0.17.0 (R, November 2026; we read its advice code) | Uneven noise, with many tests. `runDiagnostics()` also runs RESET, VIF and influence checks | No. The advice functions read only the uneven-noise results, never RESET. One [case study](https://github.com/cran/heteroTests/blob/master/vignettes/real_world_case_studies.Rmd) says in words that curve terms may also steady the noise | Partly. It can fit weighted, robust and transformed models. `autoTransform()` keeps the transformation with the highest Breusch-Pagan p-value. The guide re-tests with a second call made by the user | Yes, for each test alone. We found none for its advice |
 | [rempsyc](https://cloud.r-project.org/web/packages/rempsyc/vignettes/assumptions.html) (R) | Normality, uneven variance, autocorrelation | No | No | Not stated |
 | [assumphelper](https://pypi.org/project/assumphelper/0.1.6/) (Python) | RESET, Breusch-Pagan, Shapiro-Wilk, Durbin-Watson | No | No, lists usual fixes | Not stated |
 | [Li and others, 2024](https://arxiv.org/abs/2411.01001) | Residual plot problems, by computer vision | No | No | No false-alarm rate. Agrees with standard tests in about 86% (uneven variance) and 80% (curves) of cases. Less sensitive than those tests, more sensitive than people reading plots |
 
-None of these sources describes software that does all of this automatically: name a cause,
-apply the fix, re-test, and report how often its first recommendation was right. Doing the
+heteroTests comes closest, but only for uneven noise. None of these sources describes software
+that does all of this automatically: name a cause, apply the fix, re-test, and report how often its first recommendation was right. Doing the
 steps by hand is established practice. That is a gap in a short search, not proof that nobody
 has done it.
 
