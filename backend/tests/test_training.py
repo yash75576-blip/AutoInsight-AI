@@ -95,10 +95,24 @@ def test_time_split_uses_the_date_column():
 @pytest.mark.parametrize("first", [1, 1900])  # row numbers, then years
 def test_time_can_be_numbered(first):
     numbers = np.random.default_rng(0).permutation(100) + first
-    table = frame(step=numbers.astype(str), x=np.arange(100.0), y=np.arange(100) % 7)
+    table = frame(step=numbers.astype(str), x=np.arange(100.0) % 9, y=np.arange(100) % 7)
     experiment = create_experiment(table, infer_types(table), "y", "regression", time_column="step")
     split = experiment.split
     assert max(numbers[split.development]) < min(numbers[split.test])
+
+
+@pytest.mark.parametrize("rows", ["in order", "shuffled", "with gaps"])
+def test_a_numbered_time_column_is_never_an_input(rows):
+    steps = np.arange(1, 101)
+    if rows == "shuffled":
+        steps = np.random.default_rng(0).permutation(steps)
+    elif rows == "with gaps":
+        steps = steps * 3
+    table = frame(step=steps, x=np.arange(100.0) % 9, y=np.arange(100) % 7)
+    experiment = create_experiment(
+        table.astype(str), infer_types(table.astype(str)), "y", "regression", time_column="step"
+    )
+    assert list(experiment.features) == ["x"]
 
 
 def test_time_that_cannot_be_ordered_is_refused():
