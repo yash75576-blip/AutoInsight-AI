@@ -50,6 +50,21 @@ They are ranked by RMSE for regression, ROC-AUC for two classes, and log loss fo
 result has an average and a spread over the folds. Scores on the training rows are kept too,
 because a large gap between the two means overfitting.
 
+**Big tables get a smaller forest.** The forest has 200 trees up to 20,000 training rows. Above
+that, trees times rows stays at 4 million, so 128,000 rows get 31 trees. With all 200, one fit could
+take almost 4 minutes. What the smaller forest cost, on rows it had not seen:
+
+| Data | Training rows | Trees | Score with 200 trees | Score now | Fit time |
+|---|---|---|---|---|---|
+| Made up, 24 columns | 128,000 | 30 | RMSE 1.593 | RMSE 1.624 (2.0% worse) | 220 s to 35 s |
+| New York taxi tips | 128,000 | 30 | RMSE 0.355 | RMSE 0.360 (1.2% worse) | 32 s to 4 s |
+| Forest cover type | 128,000 | 31 | ROC-AUC 0.977 | ROC-AUC 0.973 | 17 s to 3 s |
+| MiniBooNE particles | 58,398 | 68 | ROC-AUC 0.982 | ROC-AUC 0.981 | 27 s to 10 s |
+
+These are single runs on a 4-core Linux machine. We also tried showing each tree fewer rows, or fewer
+columns at each split. For a similar fit time, fewer trees lost less accuracy. The real tables come
+from the [tabular benchmark](https://huggingface.co/datasets/inria-soda/tabular-benchmark).
+
 ## 4. Open the test set once
 
 Picking the best of several test scores makes the winner look better than it is. So the engine
@@ -79,6 +94,7 @@ The tests are in `tests/test_leakage.py`:
 - Why is scaling before the split wrong, even though it changes the score very little?
 - Why does choosing features before the split matter far more?
 - Why can a group split score lower than a random split on the same data, and which is right?
+- Why does a forest with fewer trees lose so little accuracy?
 - Why may the test set be used only once?
 - What can the leakage check never know?
 

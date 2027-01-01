@@ -7,6 +7,7 @@ from sklearn.metrics import accuracy_score, r2_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from autoinsight.engine import training
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.loading import load_csv
 from autoinsight.engine.training import Cancelled, create_experiment, cross_validate
@@ -50,6 +51,16 @@ def test_same_data_and_seed_give_identical_scores(name, tmp_path):
     first = cross_validate(load(name, tmp_path)[2])
     second = cross_validate(load(name, tmp_path)[2])
     assert first == second
+
+
+@pytest.mark.parametrize(("work", "trees"), [(4_000_000, 200), (353 * 30, 30), (10, 1)])
+def test_bigger_tables_get_fewer_trees(work, trees, tmp_path, monkeypatch):
+    monkeypatch.setattr(training, "FOREST_WORK", work)
+    experiment = load("diabetes", tmp_path)[2]  # 353 development rows
+    forest = training.default_models("regression")["random_forest"]
+    fitted, _ = training.open_test_set(experiment, "random_forest", forest)
+    assert len(fitted["model"].estimators_) == trees
+    assert forest.n_estimators == 200  # the caller's model is left alone
 
 
 def test_leaderboard_order_and_progress(tmp_path):

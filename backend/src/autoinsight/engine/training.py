@@ -30,6 +30,7 @@ from autoinsight.engine.types import TypeGuess, convert
 
 Task = Literal["regression", "classification"]
 SUSPECT_SCORE = 0.95  # one column alone scoring this high deserves a question
+FOREST_WORK = 4_000_000  # trees times training rows; bigger tables get fewer trees, to save time
 LOWER_IS_BETTER = {"rmse", "mae", "log_loss"}
 
 
@@ -256,7 +257,10 @@ def find_leakage_suspects(experiment: Experiment) -> list[dict]:
 
 def _fit(experiment: Experiment, model, rows: np.ndarray, columns: list[str] | None = None):
     features = experiment.features if columns is None else experiment.features[columns]
-    fitted = build_pipeline(features, clone(model))
+    model = clone(model)
+    if isinstance(model, RandomForestClassifier | RandomForestRegressor):
+        model.n_estimators = max(1, min(model.n_estimators, FOREST_WORK // len(rows)))
+    fitted = build_pipeline(features, model)
     fitted.fit(features.iloc[rows], experiment.target[rows])
     if isinstance(fitted["model"], RandomForestClassifier | RandomForestRegressor):
         # With several threads, a forest adds up its trees in a different order each time, which
