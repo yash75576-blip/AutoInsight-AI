@@ -116,3 +116,27 @@ def test_any_bytes_give_a_profile_or_a_clear_error(content):
             assert error.message
         else:
             check_rules(profile(dataset, 1))
+
+
+@pytest.mark.parametrize(
+    ("values", "asks"),
+    [
+        ([1, 2, 3] * 10, "category"),  # groups
+        ([2, 1] * 15, "category"),
+        ([0, 1, 2] * 10, None),  # a count usually starts at 0
+        ([1, 3, 4] * 10, None),
+        ([row // 2 + 500 for row in range(30)], "identifier"),  # two rows for each person
+        ([row % 15 + 500 for row in range(30)], None),
+        ([row // 2 + 1990 for row in range(30)], None),  # years
+        ([row // 2 + 0.5 for row in range(30)], None),
+    ],
+)
+def test_asks_about_numbers_that_may_be_labels(load, values, asks):
+    dataset = load(
+        "size,x\n" + "".join(f"{value},{i * 7 % 30}.5\n" for i, value in enumerate(values))
+    )
+    result = profile(dataset, 1)
+    assert result["columns"][0]["type"] == "number"  # the guess never changes
+    questions = [w["message"] for w in result["warnings"] if w["code"] == "possible_code"]
+    assert len(questions) == (asks is not None)
+    assert all(f"type to {asks}" in question for question in questions)

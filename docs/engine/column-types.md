@@ -36,8 +36,29 @@ Requests", run it again later.
 | A date without separators is called a number | 1 | `19750103` |
 | A lab code is called text | 1 | `002-001` |
 
-**The first two matter most.** The models then treat person 20 as twice person 10. The user can
-correct the type, but nothing on the screen suggests that they should.
+**The first two matter most.** The models then treat person 20 as twice person 10. So the
+profile asks about such columns, and the user can correct the type. The guess itself stays the same.
+
+## How good is the question?
+
+The profile asks about a number column (warning `possible_code`) in two cases:
+
+- It holds exactly the whole numbers 1 to k, where k is 10 or less.
+- It holds more than 10 different whole numbers, each in one unbroken block of rows, with 1.5 rows or
+  more per value on average. Years are left out.
+
+The rules were written using the files above, where they catch 12 of the 13 IDs and groups that were
+called numbers. To check them fairly, we drew 60 more files from `pydataset`. Claude labelled their
+141 whole-number columns by hand, after the rules were fixed and before seeing which were asked about:
+
+| What the column really is | Columns | Asked about |
+|---|---|---|
+| An ID or a group | 12 | 10 |
+| An ordered code, such as a rating from 1 to 5 | 12 | 11 |
+| An amount, such as a count | 117 | 4 |
+
+The four needless questions were about counts that run from 1 to a small number, such as bedrooms. A few
+of the new files hold the same data as an earlier file under another name.
 
 ## What this does not show
 

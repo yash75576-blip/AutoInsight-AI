@@ -30,6 +30,7 @@ Each warning has a `code` for the program, and a `message` to show the user.
 | `duplicate_rows` | The file has at least one duplicate row |
 | `renamed_column` | The column name was empty or repeated, so we changed it |
 | `unreadable_values` | Some values do not fit the column type, so they count as missing |
+| `possible_code` | The column is a number, but may stand for groups or be an ID. Ask the user, and let them change the type |
 | `infinite_values` | Some values are infinite, so they count as missing |
 
 ## Changed from the draft in Person B's guide
