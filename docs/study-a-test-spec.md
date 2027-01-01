@@ -12,15 +12,25 @@ This file is public, so it never states the final data's settings, strengths, si
 | Case | `true_causes` | `acceptable_fixes` |
 |---|---|---|
 | No problem | none | none |
-| Curve | `shape` | Those that suit the planted curve: `squared_terms`, `spline`, `log_target` or `interaction` |
+| Curve | `shape` | Those that suit the planted curve: `squared_terms`, `spline` or `interaction` |
 | Uneven noise | `spread` | Not scored |
 | Errors linked over time | `time` | Not scored |
 
 Each dataset gets a label when it is made, and the label is never edited after seeing results:
 
 ```json
-{"id": "p-0001", "true_causes": ["shape"], "acceptable_fixes": ["squared_terms", "spline"]}
+{"id": "p-0001", "true_causes": ["shape"], "acceptable_fixes": ["squared_terms", "spline"],
+ "form": "hinge", "strength": 0.5}
 ```
+
+`form` and `strength` are used for reporting only. No method ever sees a label.
+
+**Which fixes count as right.** A fix is acceptable if it can follow more than half of the planted
+curve. We measure this on a large table without noise: the share of the curve's variance, after
+taking out the best straight line, that the fix explains. A test checks every label this way.
+
+**Curves that need `log_target` are left out.** They also cause uneven noise, so they have two true
+causes, and the scoring cannot handle that yet.
 
 **Clean tables** have a straight-line relationship, even, independent and normal noise, and no
 planted extreme rows. No table in any case has strongly overlapping columns (every VIF is below 5),
@@ -80,30 +90,45 @@ Cook's distance, VIF) are the cause only if no p-value test fires. Ties go to th
 recommends this kind of testing: McGuirk, Driscoll and Alwang (1993), and
 [Spanos (2018)](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf),
 section 5.1.1. We cite both, but do not claim to reproduce either. These rules were written before
-any results.
+this method was coded or run on any data.
 
-Fit the straight-line model and keep its errors. Then:
+Centre and scale each input, fit the straight-line model and keep its errors. Then:
 
-1. **Average.** Regress the errors on the inputs, the *curve terms* (the square of each number and
-   the product of each pair) and the *link term* (the previous row's error). Test the curve and link
-   terms jointly. If p < c, test each group alone in the same regression. The smaller p-value names
-   `shape` or `time`.
-2. **Correct and repeat.** Add the named group to the model and do step 1 again, with the group that
-   is left. For the link, add the previous row's target and inputs.
+1. **Average.** Regress the errors on the inputs, the *curve terms* (the square and cube of each
+   number, and the product of each pair) and the *link term* (the previous row's error). The first
+   row is dropped, because it has no previous error. Test the curve and link terms jointly. If
+   p < c, test each group alone in the same regression. The smaller p-value names `shape` or `time`.
+2. **Correct and repeat.** Add the named group to the model, fit it again and work out its errors
+   again. For the link, add the previous row's target and inputs, which drops the first row. Then
+   do step 1 with the group that is left. If that fires too, name it and correct it the same way.
 3. **Spread.** Regress the squared errors of the current model on the inputs and their squares, and
    test them jointly (Koenker's version). If p < c, name `spread`.
-4. **Normality and extreme rows, last.** Only if steps 1 and 3 are now quiet, run Shapiro-Wilk and
-   the studentised residual test from method 2 on the current model.
+4. **Normality and extreme rows, last.** Only if step 3 is quiet, run Shapiro-Wilk and the
+   studentised residual test from method 2 on the current model. By now, anything step 1 found has
+   been corrected.
 5. **Fixed limits.** Check redundant columns, Cook's distance and VIF on the first model, with
    method 2's limits.
 
 The first problem named is the cause. If step 4 finds two, the smaller p-value comes first. Limits
-from step 5 are the cause only if nothing else fires. The fixes are those of method 2, except that
-`shape` gets `interaction` if the products have a smaller p-value than the squares.
+from step 5 are the cause only if nothing else fires.
+
+The fixes are those of method 2, except for `shape`. There, test the squares, the cubes and the
+products separately, in the regression that named `shape`. The smallest p-value picks the fix:
+
+| Smallest p-value | Fix |
+|---|---|
+| Squares | `squared_terms` |
+| Cubes | `spline` |
+| Products | `interaction` |
 
 - Step 1 uses standard errors that allow for uneven noise (HC3). Otherwise uneven noise could look
   like a curve, and this method would lose unfairly.
-- Products are left out when there are fewer than 20 rows per term.
+- Products are used only when there are at least 20 rows per product. Only the products count
+  towards this, because their number grows fastest. Four inputs have 6 products, so they need 120
+  rows. Counting every term would need 380 rows, and the method could not see products in smaller
+  tables.
+- Terms that other terms determine exactly are left out, such as the square of a yes/no input.
+- Ties go to the first one listed: `shape` before `time`, and squares, then cubes, then products.
 - Spanos also tests for trends over time. We leave them out, because no case has one.
 
 **Extra comparison: [heteroTests](https://cran.r-project.org/package=heteroTests) 0.17.0 (R).** It
@@ -122,7 +147,11 @@ name a curve, and the report must say so.
 
 - "Correct fix" covers curves only, because the other cases have too little choice of fix for it to
   add anything to "correct cause".
-- Report each case and table size separately, with 95% intervals, including where we lose.
+- Report each case, form and table size separately, with 95% intervals, including where we lose.
+  Also split each form by strength.
+- Never give one combined "correct fix" score. It would depend mostly on our mix of curves.
+- The report must say that method 2 only ever suggests `squared_terms` for a curve. So it cannot get
+  the fix right when only `spline` or `interaction` suits, as with S-shaped curves and products.
 - Also report extra findings: problems named that were not planted.
 - Tables with several causes come later. Score `findings` against the whole list for those.
 
