@@ -3,7 +3,8 @@
 Status: draft for both of us to edit.
 
 > AutoInsight AI checks a regression model in a fixed order, names the most likely root
-> cause of the problems it finds, separates that cause from its side effects, applies a fix on training data, and tests again. We
+> cause of the problems it finds, separates that cause from its side effects, applies a
+> fix on training data, and tests again. We
 > measure how often it names the right cause, recommends a right fix, and raises false alarms,
 > using simulated data where the truth is known. We compare it with two baselines: running the
 > tests one at a time, and a method based on McGuirk, Driscoll and Alwang (1993).
@@ -54,8 +55,8 @@ more are added, our claims cover only those four.
   already do it by hand. Our part is automating it and measuring how often it is right.
 - That our order of checks is new. Spanos (2018) already recommends testing the curve and
   the noise with joint tests, and testing normality last.
-- That no software suggests, fits and re-tests fixes. The R package heteroTests does this for
-  uneven noise, with the user making each call. Our part is telling a real cause from a side
+- That no software suggests, fits and re-tests fixes. The R package heteroTests covers this
+  for uneven noise, and one of its functions tries several fixes and re-tests automatically. Our part is telling a real cause from a side
   effect, such as a missed curve that looks like uneven noise, and measuring how often our
   advice is right.
 - "First" or "novel", until the reading list in [paper-notes.md](research/paper-notes.md) is done.
