@@ -1,0 +1,418 @@
+{
+  "dataset_sha256": "c6eec3512e53ee16973b3426c2ba4512775d1e5fe70500beac05d894462be7b4",
+  "settings": {
+    "target": "price",
+    "task": "regression",
+    "types": {
+      "house_id": "identifier",
+      "area": "number",
+      "city": "category",
+      "sold_on": "date",
+      "price": "number",
+      "costly": "boolean"
+    },
+    "group_column": null,
+    "time_column": null,
+    "leave_out": [
+      "costly",
+      "sold_on"
+    ],
+    "n_folds": 3,
+    "seed": 0
+  },
+  "classes": [],
+  "inputs": [
+    "area",
+    "city"
+  ],
+  "rows": {
+    "development": 236,
+    "test": 59,
+    "without_target": 5,
+    "without_time": 0
+  },
+  "split": "random",
+  "main_metric": "rmse",
+  "lower_is_better": true,
+  "leaderboard": [
+    {
+      "model": "random_forest",
+      "average": {
+        "rmse": 17.667948764982878,
+        "mae": 13.774964093612608,
+        "r2": 0.9941132855365707
+      },
+      "spread": {
+        "rmse": 0.034885671582014166,
+        "mae": 0.08004427635744792,
+        "r2": 0.0012633539938425992
+      },
+      "training_average": {
+        "rmse": 6.777692655359722,
+        "mae": 5.243320769616692,
+        "r2": 0.9991674720262699
+      },
+      "folds": [
+        {
+          "rmse": 17.68264008457899,
+          "mae": 13.739037974683487,
+          "r2": 0.9955130792377823
+        },
+        {
+          "rmse": 17.693085930310136,
+          "mae": 13.866677215189721,
+          "r2": 0.9937690521635589
+        },
+        {
+          "rmse": 17.628120280059505,
+          "mae": 13.719177090964614,
+          "r2": 0.9930577252083709
+        }
+      ]
+    },
+    {
+      "model": "lightgbm",
+      "average": {
+        "rmse": 23.567454939080136,
+        "mae": 17.28637494347744,
+        "r2": 0.9898443543852631
+      },
+      "spread": {
+        "rmse": 6.346518478154119,
+        "mae": 3.8720316551165475,
+        "r2": 0.003150617631851779
+      },
+      "training_average": {
+        "rmse": 19.2279970058564,
+        "mae": 13.656796375097905,
+        "r2": 0.9930375566735608
+      },
+      "folds": [
+        {
+          "rmse": 30.886791435297447,
+          "mae": 21.718552034962464,
+          "r2": 0.98631011573955
+        },
+        {
+          "rmse": 19.59349107390429,
+          "mae": 15.57968193217855,
+          "r2": 0.9923586412652955
+        },
+        {
+          "rmse": 20.222082308038672,
+          "mae": 14.560890863291306,
+          "r2": 0.9908643061509439
+        }
+      ]
+    },
+    {
+      "model": "linear",
+      "average": {
+        "rmse": 43.41199327330008,
+        "mae": 35.80610644849972,
+        "r2": 0.9647407819483399
+      },
+      "spread": {
+        "rmse": 3.491038190503546,
+        "mae": 2.577235471206123,
+        "r2": 0.00695832773582504
+      },
+      "training_average": {
+        "rmse": 40.50059952265257,
+        "mae": 33.79200266806649,
+        "r2": 0.9701642567708803
+      },
+      "folds": [
+        {
+          "rmse": 44.584531216161594,
+          "mae": 37.731516420763484,
+          "r2": 0.9714752008795634
+        },
+        {
+          "rmse": 46.16581617590015,
+          "mae": 36.80853250203758,
+          "r2": 0.9575783088392857
+        },
+        {
+          "rmse": 39.485632427838475,
+          "mae": 32.878270422698094,
+          "r2": 0.9651688361261709
+        }
+      ]
+    },
+    {
+      "model": "baseline",
+      "average": {
+        "rmse": 236.36454814802855,
+        "mae": 206.50592533099586,
+        "r2": -0.026810897890811036
+      },
+      "spread": {
+        "rmse": 28.255445467190306,
+        "mae": 29.995273956027486,
+        "r2": 0.02552785951571291
+      },
+      "training_average": {
+        "rmse": 235.13472642000738,
+        "mae": 204.8671272051582,
+        "r2": 0.0
+      },
+      "folds": [
+        {
+          "rmse": 267.24873907795154,
+          "mae": 238.9960412803354,
+          "r2": -0.024909491517945748
+        },
+        {
+          "rmse": 230.03262619965892,
+          "mae": 200.6536886237201,
+          "r2": -0.05323629640040495
+        },
+        {
+          "rmse": 211.81227916647518,
+          "mae": 179.86804608893215,
+          "r2": -0.0022869057540824134
+        }
+      ]
+    }
+  ],
+  "leakage_suspects": [
+    {
+      "column": "area",
+      "metric": "r2",
+      "score": 0.9931198251052337,
+      "question": "area predicts price almost perfectly on its own. Would you know this value when you make a prediction?"
+    }
+  ],
+  "diagnosis": {
+    "rows": 236,
+    "columns": 3,
+    "root_cause": "shape",
+    "findings": [
+      {
+        "check": "shape",
+        "step": 2,
+        "message": "The relationship is not a straight line. The curve is clearest in area.",
+        "tests": [
+          {
+            "name": "Ramsey RESET",
+            "statistic": 686.4996749853501,
+            "p_value": 1.0748956960253374e-97
+          },
+          {
+            "name": "Curve in one column",
+            "statistic": 665.2776775249508,
+            "p_value": 2.3528575683049966e-96
+          }
+        ],
+        "severity": "high",
+        "severity_measure": "Drop in prediction error when a curve is allowed",
+        "severity_value": 0.6438679198378547,
+        "affects": [
+          "predictions",
+          "coefficients",
+          "standard errors"
+        ],
+        "columns": [
+          "area"
+        ],
+        "remedies": [
+          {
+            "name": "squared_terms",
+            "description": "Add a squared term for area.",
+            "retest": [
+              {
+                "name": "Ramsey RESET",
+                "statistic": 0.20137184644171965,
+                "p_value": 0.8177529731182522
+              },
+              {
+                "name": "Curve in one column",
+                "statistic": 0.3753775938935589,
+                "p_value": 0.5406928087405769
+              }
+            ],
+            "solved": true,
+            "effect": "Prediction error on unseen rows changes by -64.4%."
+          },
+          {
+            "name": "spline",
+            "description": "Use a flexible curve (a spline) for area.",
+            "retest": [
+              {
+                "name": "Ramsey RESET",
+                "statistic": 0.2400368506173262,
+                "p_value": 0.7867991556958562
+              },
+              {
+                "name": "Curve in one column",
+                "statistic": 1.1455572755467462,
+                "p_value": 0.2856178119892113
+              }
+            ],
+            "solved": true,
+            "effect": "Prediction error on unseen rows changes by -63.9%."
+          },
+          {
+            "name": "log_target",
+            "description": "Predict the logarithm of the target.",
+            "retest": [
+              {
+                "name": "Ramsey RESET",
+                "statistic": 110.10681079264536,
+                "p_value": 2.854687673809808e-34
+              },
+              {
+                "name": "Curve in one column",
+                "statistic": 109.99288517851285,
+                "p_value": 3.025808086601555e-34
+              }
+            ],
+            "solved": false,
+            "effect": "Prediction error on unseen rows changes by -27.9%."
+          }
+        ],
+        "rows": [],
+        "provisional": false
+      }
+    ],
+    "symptoms": [
+      {
+        "check": "spread",
+        "caused_by": "shape",
+        "tests": [
+          {
+            "name": "Breusch-Pagan",
+            "statistic": 5.816080653824373,
+            "p_value": 0.12090933497997183
+          },
+          {
+            "name": "White (squares only)",
+            "statistic": 46.774097784140764,
+            "p_value": 1.699389643141567e-09
+          }
+        ],
+        "message": "The spread alarm disappears once the shape problem is dealt with."
+      },
+      {
+        "check": "normality",
+        "caused_by": "shape",
+        "tests": [
+          {
+            "name": "Shapiro-Wilk",
+            "statistic": 0.9605157195011583,
+            "p_value": 4.297819189687335e-06
+          }
+        ],
+        "message": "The normality alarm disappears once the shape problem is dealt with."
+      }
+    ],
+    "checks": [
+      {
+        "check": "redundant_columns",
+        "step": 1,
+        "tests": [
+          {
+            "name": "Redundant columns",
+            "statistic": 0,
+            "p_value": null
+          }
+        ],
+        "skipped": null
+      },
+      {
+        "check": "shape",
+        "step": 2,
+        "tests": [
+          {
+            "name": "Ramsey RESET",
+            "statistic": 686.4996749853501,
+            "p_value": 1.0748956960253374e-97
+          },
+          {
+            "name": "Curve in one column",
+            "statistic": 665.2776775249508,
+            "p_value": 2.3528575683049966e-96
+          }
+        ],
+        "skipped": null
+      },
+      {
+        "check": "spread",
+        "step": 3,
+        "tests": [
+          {
+            "name": "Breusch-Pagan",
+            "statistic": 5.816080653824373,
+            "p_value": 0.12090933497997183
+          },
+          {
+            "name": "White (squares only)",
+            "statistic": 46.774097784140764,
+            "p_value": 1.699389643141567e-09
+          }
+        ],
+        "skipped": null
+      },
+      {
+        "check": "time",
+        "step": 4,
+        "tests": [],
+        "skipped": "No time order was declared."
+      },
+      {
+        "check": "influence",
+        "step": 5,
+        "tests": [
+          {
+            "name": "Rows that move the result",
+            "statistic": 0,
+            "p_value": null
+          }
+        ],
+        "skipped": null
+      },
+      {
+        "check": "normality",
+        "step": 6,
+        "tests": [
+          {
+            "name": "Shapiro-Wilk",
+            "statistic": 0.9605157195011583,
+            "p_value": 4.297819189687335e-06
+          }
+        ],
+        "skipped": null
+      },
+      {
+        "check": "collinearity",
+        "step": 7,
+        "tests": [
+          {
+            "name": "Largest VIF",
+            "statistic": 1.002145253469756,
+            "p_value": null
+          },
+          {
+            "name": "Condition number",
+            "statistic": 2.9789967694282398,
+            "p_value": null
+          }
+        ],
+        "skipped": null
+      }
+    ],
+    "note": "These checks describe a linear regression fitted to the development rows. They do not describe the random forest or LightGBM models."
+  },
+  "no_diagnosis": null,
+  "seconds": 1.6,
+  "versions": {
+    "python": "3.12.3",
+    "lightgbm": "4.7.0",
+    "numpy": "2.6.0",
+    "pandas": "3.1.2",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1",
+    "statsmodels": "0.15.0"
+  }
+}
