@@ -84,7 +84,7 @@ Labels for simulated data need to match these:
 | Cause | Names of its fixes |
 |---|---|
 | `redundant_columns` | `drop_columns` |
-| `shape` | `squared_terms`, `spline`, `log_target`, `interaction` |
+| `shape` | `squared_terms`, `spline`, `log_target`, `interaction`, or `inspect_plot` if none worked |
 | `spread` | `robust_standard_errors`, `weighted_least_squares`, `log_target` |
 | `time` | `lagged_features` |
 | `influence` | `inspect_rows` |
