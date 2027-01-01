@@ -55,6 +55,10 @@ well any method detects overlapping columns.
 | Calibration | Clean tables only, to set each method's cut-off | Person B, until the freeze |
 | Final | The result, run once | Person B, until the freeze |
 
+For each table size, the calibration tables, the final clean tables and the final problem tables all
+use the same kinds of inputs. The false-alarm rate depends on the inputs, so a cut-off only holds
+for tables like the ones it was set on.
+
 The final set may contain forms that are not in the practice set. Private files stay outside the
 repository folder.
 
@@ -178,6 +182,18 @@ reach. Do this before opening the final set, then check the rate on the final cl
 
 This 5% is for a whole method. The plan's 3% to 7% target is for each single check.
 
+**If a method fails on a table.** The run continues, and the same rule holds for every method,
+including heteroTests. A method fails if it stops with an error, gives a p-value that is not a
+number, or, for heteroTests, swaps in another test.
+
+- On a problem table, a failure counts as a wrong cause and a wrong fix.
+- On a clean table, including a calibration table, it counts as a false alarm.
+- It is never counted as an extra finding, because nothing was named.
+- Report how many tables each method failed on, next to its scores.
+
+A problem with the setup, such as R missing or the wrong version of heteroTests, is not a failed
+table. It stops the run before anything is scored.
+
 **How many.** 2,000 calibration and 1,000 final clean tables per size, and 200 per problem setting.
 With 1,000 tables, a true 5% rate is measured to about ±1.4 points. With 200, an 80% score is
 measured to about ±5.5 points.
@@ -186,12 +202,11 @@ measured to about ±5.5 points.
 
 1. Approve this spec.
 2. Build and share the practice data.
-3. Write, review and commit methods 2 and 3, the heteroTests script and the scoring code, using
-   practice data only. Put the Git tag `study-a-methods` on it. Person B's code does not change
-   after this step.
+3. Write, review and commit methods 2 and 3, the heteroTests script, the scoring code and the script
+   for the final run, using practice data only. Put the Git tag `study-a-methods` on it. Person B's
+   code does not change after this step.
 4. Make the calibration and final sets, and publish the fingerprint.
-5. Freeze the engine, both rival methods, the heteroTests script and the scoring code with the Git
-   tag `study-a-freeze`. Check that Person B's code is unchanged since `study-a-methods`.
+5. Freeze the engine and all of Person B's code from step 3 with the Git tag `study-a-freeze`. Check that Person B's code is unchanged since `study-a-methods`.
 6. Set the cut-offs and publish them.
 7. Run the final set once, and publish everything.
 
