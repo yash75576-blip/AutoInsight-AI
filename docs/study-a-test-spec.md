@@ -89,9 +89,9 @@ Cook's distance, VIF) are the cause only if no p-value test fires. Ties go to th
 **3. Combined tests.** Our own fixed rules, using standard individual and joint tests. Earlier work
 recommends this kind of testing: McGuirk, Driscoll and Alwang (1993), and
 [Spanos (2018)](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf),
-section 5.1.1. We cite both, but do not claim to reproduce either. The first version of
-these rules was written before this method was coded or run on any data. One rule changed after we
-saw it run on practice data, as explained below. No calibration or final data existed then.
+section 5.1.1. We cite both, but do not claim to reproduce either. The first version of these rules
+was written before this method was coded or run on any data. One rule changed after we saw it run on
+practice data, as explained below. No calibration or final data existed then.
 
 Centre and scale each input, fit the straight-line model and keep its errors. Then:
 
@@ -102,8 +102,9 @@ Centre and scale each input, fit the straight-line model and keep its errors. Th
    The curve terms here are made from *pulled-in* inputs: any value beyond 2 standard deviations is
    moved back to that limit. The inputs themselves are left as they are.
 2. **Correct and repeat.** Add the named group to the model, fit it again and work out its errors
-   again. For a curve, add curve terms made from the real values, not the pulled-in ones. For the link, add the previous row's target and inputs, which drops the first row. Then
-   do step 1 with the group that is left. If that fires too, name it and correct it the same way.
+   again. For a curve, add curve terms made from the real values, not the pulled-in ones. For the
+   link, add the previous row's target and inputs, which drops the first row. Then do step 1 with
+   the group that is left. If that fires too, name it and correct it the same way.
 3. **Spread.** Regress the squared errors of the current model on the inputs and their squares, and
    test them jointly (Koenker's version). If p < c, name `spread`.
 4. **Normality and extreme rows, last.** Only if step 3 is quiet, run Shapiro-Wilk and the
@@ -116,7 +117,8 @@ The first problem named is the cause. If step 4 finds two, the smaller p-value c
 from step 5 are the cause only if nothing else fires.
 
 The fixes are those of method 2, except for `shape`. There, test the squares, the cubes and the
-products separately, in the regression that named `shape`, so these are pulled in too. The smallest p-value picks the fix:
+products separately, in the regression that named `shape`, so these are pulled in too. The smallest
+p-value picks the fix:
 
 | Smallest p-value | Fix |
 |---|---|
