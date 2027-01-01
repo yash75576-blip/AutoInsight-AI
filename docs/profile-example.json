@@ -1,0 +1,176 @@
+{
+  "dataset_id": 1,
+  "filename": "houses.csv",
+  "n_rows": 1000,
+  "n_columns": 9,
+  "duplicate_rows": 0,
+  "columns": [
+    {
+      "name": "house_id",
+      "type": "identifier",
+      "reason": "Every value is different",
+      "missing": 0,
+      "missing_percent": 0.0,
+      "unique": 1000,
+      "stats": null,
+      "date_range": null,
+      "top_values": null
+    },
+    {
+      "name": "area_sqft",
+      "type": "number",
+      "reason": "All values are numbers",
+      "missing": 50,
+      "missing_percent": 5.0,
+      "unique": 412,
+      "stats": {
+        "mean": 1240.5,
+        "median": 1180.0,
+        "std": 310.2,
+        "min": 450.0,
+        "max": 3200.0,
+        "skew": 0.8
+      },
+      "date_range": null,
+      "top_values": null
+    },
+    {
+      "name": "city",
+      "type": "category",
+      "reason": "Only 3 different text values",
+      "missing": 0,
+      "missing_percent": 0.0,
+      "unique": 3,
+      "stats": null,
+      "date_range": null,
+      "top_values": [
+        {
+          "value": "Bengaluru",
+          "count": 500
+        },
+        {
+          "value": "Mysuru",
+          "count": 300
+        },
+        {
+          "value": "Hubballi",
+          "count": 200
+        }
+      ]
+    },
+    {
+      "name": "state",
+      "type": "category",
+      "reason": "Only 1 different text value",
+      "missing": 0,
+      "missing_percent": 0.0,
+      "unique": 1,
+      "stats": null,
+      "date_range": null,
+      "top_values": [
+        {
+          "value": "Karnataka",
+          "count": 1000
+        }
+      ]
+    },
+    {
+      "name": "has_garage",
+      "type": "boolean",
+      "reason": "Only yes and no values",
+      "missing": 20,
+      "missing_percent": 2.0,
+      "unique": 2,
+      "stats": null,
+      "date_range": null,
+      "top_values": [
+        {
+          "value": "yes",
+          "count": 640
+        },
+        {
+          "value": "no",
+          "count": 340
+        }
+      ]
+    },
+    {
+      "name": "year_renovated",
+      "type": "number",
+      "reason": "All values are numbers",
+      "missing": 320,
+      "missing_percent": 32.0,
+      "unique": 28,
+      "stats": {
+        "mean": 2011.4,
+        "median": 2012.0,
+        "std": 6.9,
+        "min": 1995.0,
+        "max": 2022.0,
+        "skew": -0.3
+      },
+      "date_range": null,
+      "top_values": null
+    },
+    {
+      "name": "sold_on",
+      "type": "date",
+      "reason": "All values are dates",
+      "missing": 0,
+      "missing_percent": 0.0,
+      "unique": 540,
+      "stats": null,
+      "date_range": {
+        "min": "2023-01-02",
+        "max": "2025-12-30"
+      },
+      "top_values": null
+    },
+    {
+      "name": "notes",
+      "type": "text",
+      "reason": "Long text, mostly different in each row",
+      "missing": 110,
+      "missing_percent": 11.0,
+      "unique": 871,
+      "stats": null,
+      "date_range": null,
+      "top_values": null
+    },
+    {
+      "name": "price",
+      "type": "number",
+      "reason": "All values are numbers",
+      "missing": 0,
+      "missing_percent": 0.0,
+      "unique": 655,
+      "stats": {
+        "mean": 6850000.0,
+        "median": 5900000.0,
+        "std": 3200000.0,
+        "min": 1500000.0,
+        "max": 24000000.0,
+        "skew": 1.6
+      },
+      "date_range": null,
+      "top_values": null
+    }
+  ],
+  "warnings": [
+    {
+      "code": "likely_identifier",
+      "column": "house_id",
+      "message": "This looks like an ID. Leave it out of training."
+    },
+    {
+      "code": "constant_column",
+      "column": "state",
+      "message": "Every row has the same value, so this column cannot help a model."
+    },
+    {
+      "code": "high_missing",
+      "column": "year_renovated",
+      "message": "32.0% of the values are missing."
+    }
+  ]
+}
