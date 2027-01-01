@@ -137,12 +137,15 @@ p-value picks the fix:
 - Spanos also tests for trends over time. We leave them out, because no case has one.
 
 **Changed after the practice runs (1 January 2027).** Pulling in far-out values was added after we
-saw this method run on practice data. On clean practice tables with 200 rows, the first joint test
-fired about 9% of the time at a 5% cut-off. The likely reason is far-out values in lopsided columns:
-the cube of a value 4 standard deviations out is 64, so one row could decide the test. Our engine
-made the same change after the same practice data, recorded in
-`docs/engine/changes-after-practice.md`, so leaving it out here would have been unfair to this
-method. Spread, normality and the other tests did not change.
+saw this method run on practice data. On clean tables with 200 rows, the first joint test fired
+about 9% of the time at a 5% cut-off. One reason is far-out values in lopsided columns: the cube of
+a value 4 standard deviations out is 64, so one row could decide the test. Our engine made the same
+change after the same practice data, recorded in `docs/engine/changes-after-practice.md`, so leaving
+it out here would have been unfair to this method. The other tests did not change.
+
+It helped only in part. On 1,654 new clean tables with 200 rows, the joint test fired 9.6% of the
+time without the change and 7.7% with it. On 448 tables with 1,000 rows it was about 7% both ways.
+We made no further change, because the cut-off set on the calibration tables corrects for the rest.
 
 **Extra comparison: [heteroTests](https://cran.r-project.org/package=heteroTests) 0.17.0 (R).** It
 runs its two default tests, White's and Koenker's, and names `spread` when either has p < c. It has
