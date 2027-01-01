@@ -206,7 +206,8 @@ measured to about ±5.5 points.
    for the final run, using practice data only. Put the Git tag `study-a-methods` on it. Person B's
    code does not change after this step.
 4. Make the calibration and final sets, and publish the fingerprint.
-5. Freeze the engine and all of Person B's code from step 3 with the Git tag `study-a-freeze`. Check that Person B's code is unchanged since `study-a-methods`.
+5. Freeze the engine and all of Person B's code from step 3 with the Git tag `study-a-freeze`. Check
+   that Person B's code is unchanged since `study-a-methods`.
 6. Set the cut-offs and publish them.
 7. Run the final set once, and publish everything.
 
