@@ -5,6 +5,7 @@ that Person B builds, so that the same person does not write both the detector a
 """
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pandas as pd
@@ -25,7 +26,13 @@ from autoinsight.engine.diagnostics import (
     variance_inflation,
 )
 from autoinsight.engine.errors import DatasetError
-from autoinsight.engine.linear import build_design, influence, redundant_columns, robust_covariance
+from autoinsight.engine.linear import (
+    added_column_tests,
+    build_design,
+    influence,
+    redundant_columns,
+    robust_covariance,
+)
 from autoinsight.engine.training import create_experiment
 from autoinsight.engine.types import infer_types
 
@@ -214,6 +221,66 @@ def test_a_lower_alpha_gives_fewer_false_alarms():
     assert 0.08 < usual / 150 < 0.32
     assert strict / 150 < 0.10
     assert diagnose_design(problem("curve"), alpha=0.001).root_cause == "shape"
+
+
+@pytest.mark.parametrize("rows", [200, 1000])
+def test_finds_an_s_shape_and_suggests_a_spline(rows):
+    rng = np.random.default_rng(1)
+    a, b = rng.normal(size=(2, rows))
+    y = a + b + 4 * (np.tanh(2 * a) - 0.8 * a) + rng.normal(size=rows)
+    result = diagnose_design(design_of(y, a=a, b=b))
+    assert result.root_cause == "shape"
+    assert result.findings[0].columns == ["a"]
+    assert result.findings[0].remedies[0].name == "spline"
+
+
+def test_a_straight_column_related_to_a_bent_one_is_not_blamed():
+    blamed = []
+    for seed in range(40):
+        rng = np.random.default_rng(seed)
+        a, noise, error = rng.normal(size=(3, 1000))
+        b = 0.7 * a + 0.7 * noise
+        finding = diagnose_design(design_of(a + b + a**2 + error, a=a, b=b), alpha=0.01).findings[0]
+        blamed.append(finding.columns)
+    assert all(columns[0] == "a" for columns in blamed)
+    assert sum(columns == ["a"] for columns in blamed) >= 38
+
+
+def test_finds_a_product_in_a_small_table():
+    rng = np.random.default_rng(2)
+    columns = dict(zip("abcd", rng.normal(size=(4, 200)), strict=True))
+    y = columns["a"] + 0.6 * columns["c"] * columns["d"] + rng.normal(size=200)
+    finding = diagnose_design(design_of(y, **columns)).findings[0]
+    assert finding.check == "shape"
+    assert finding.remedies[0].name == "interaction"
+    assert "c x d" in finding.remedies[0].description
+
+
+def test_lopsided_columns_do_not_look_curved():
+    alarms = 0
+    for seed in range(300):
+        rng = np.random.default_rng(seed)
+        a, b = rng.lognormal(size=(2, 200))
+        tests = shape_tests(design_of(a + b + rng.normal(size=200), a=a, b=b))
+        alarms += min(test.p_value for test in tests) * len(tests) < 0.05
+    assert alarms / 300 < 0.10
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_added_columns_match_a_full_refit(weighted):
+    rng = np.random.default_rng(3)
+    a, b = rng.normal(size=(2, 120))
+    design = design_of(a**2 + rng.normal(size=120) * (1 + abs(a)), a=a, b=b)
+    weights = rng.uniform(0.2, 3, 120) if weighted else np.ones(120)
+    design = replace(design, weights=weights if weighted else None)
+    extra = np.column_stack([design.X["a"] ** 2, design.X["a"] ** 3])
+    root = np.sqrt(weights)
+    exog = np.column_stack([np.ones(120), design.X, extra]) * root[:, None]
+    full = sm.OLS(design.y * root, exog).fit(cov_type="HC3", use_t=True)
+    expected = full.f_test(np.eye(5)[-2:])
+    statistic, p_value = added_column_tests(design, [extra])[0]
+    assert statistic == pytest.approx(float(expected.fvalue))
+    assert p_value == pytest.approx(float(expected.pvalue))
 
 
 def test_exact_copies_are_dropped_and_named():
