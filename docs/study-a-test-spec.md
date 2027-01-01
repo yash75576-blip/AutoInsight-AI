@@ -89,8 +89,9 @@ Cook's distance, VIF) are the cause only if no p-value test fires. Ties go to th
 **3. Combined tests.** Our own fixed rules, using standard individual and joint tests. Earlier work
 recommends this kind of testing: McGuirk, Driscoll and Alwang (1993), and
 [Spanos (2018)](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf),
-section 5.1.1. We cite both, but do not claim to reproduce either. These rules were written before
-this method was coded or run on any data.
+section 5.1.1. We cite both, but do not claim to reproduce either. The first version of
+these rules was written before this method was coded or run on any data. One rule changed after we
+saw it run on practice data, as explained below. No calibration or final data existed then.
 
 Centre and scale each input, fit the straight-line model and keep its errors. Then:
 
@@ -98,8 +99,10 @@ Centre and scale each input, fit the straight-line model and keep its errors. Th
    number, and the product of each pair) and the *link term* (the previous row's error). The first
    row is dropped, because it has no previous error. Test the curve and link terms jointly. If
    p < c, test each group alone in the same regression. The smaller p-value names `shape` or `time`.
+   The curve terms here are made from *pulled-in* inputs: any value beyond 2 standard deviations is
+   moved back to that limit. The inputs themselves are left as they are.
 2. **Correct and repeat.** Add the named group to the model, fit it again and work out its errors
-   again. For the link, add the previous row's target and inputs, which drops the first row. Then
+   again. For a curve, add curve terms made from the real values, not the pulled-in ones. For the link, add the previous row's target and inputs, which drops the first row. Then
    do step 1 with the group that is left. If that fires too, name it and correct it the same way.
 3. **Spread.** Regress the squared errors of the current model on the inputs and their squares, and
    test them jointly (Koenker's version). If p < c, name `spread`.
@@ -113,7 +116,7 @@ The first problem named is the cause. If step 4 finds two, the smaller p-value c
 from step 5 are the cause only if nothing else fires.
 
 The fixes are those of method 2, except for `shape`. There, test the squares, the cubes and the
-products separately, in the regression that named `shape`. The smallest p-value picks the fix:
+products separately, in the regression that named `shape`, so these are pulled in too. The smallest p-value picks the fix:
 
 | Smallest p-value | Fix |
 |---|---|
@@ -130,6 +133,14 @@ products separately, in the regression that named `shape`. The smallest p-value 
 - Terms that other terms determine exactly are left out, such as the square of a yes/no input.
 - Ties go to the first one listed: `shape` before `time`, and squares, then cubes, then products.
 - Spanos also tests for trends over time. We leave them out, because no case has one.
+
+**Changed after the practice runs (1 January 2027).** Pulling in far-out values was added after we
+saw this method run on practice data. On clean practice tables with 200 rows, the first joint test
+fired about 9% of the time at a 5% cut-off. The likely reason is far-out values in lopsided columns:
+the cube of a value 4 standard deviations out is 64, so one row could decide the test. Our engine
+made the same change after the same practice data, recorded in
+`docs/engine/changes-after-practice.md`, so leaving it out here would have been unfair to this
+method. Spread, normality and the other tests did not change.
 
 **Extra comparison: [heteroTests](https://cran.r-project.org/package=heteroTests) 0.17.0 (R).** It
 runs its two default tests, White's and Koenker's, and names `spread` when either has p < c. It has
@@ -148,7 +159,7 @@ name a curve, and the report must say so.
 - "Correct fix" covers curves only, because the other cases have too little choice of fix for it to
   add anything to "correct cause".
 - Report each case, form and table size separately, with 95% intervals, including where we lose.
-  Also split each form by strength.
+  This is the main table. A second table splits each form by strength.
 - Never give one combined "correct fix" score. It would depend mostly on our mix of curves.
 - The report must say that method 2 only ever suggests `squared_terms` for a curve. So it cannot get
   the fix right when only `spline` or `interaction` suits, as with S-shaped curves and products.
