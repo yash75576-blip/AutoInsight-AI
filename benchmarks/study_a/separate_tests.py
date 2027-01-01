@@ -37,6 +37,16 @@ class Answer:
     cause: str | None
     fix: str | None
     findings: tuple[str, ...]
+    error: str | None = None  # why the method failed on this table, if it did
+
+    @classmethod
+    def failed(cls, error: str) -> "Answer":
+        return cls(None, None, (), error)
+
+    @property
+    def alarm(self) -> bool:
+        """Counts as a false alarm on a clean table. A failure does too."""
+        return bool(self.findings) or self.error is not None
 
 
 @dataclass(frozen=True)
@@ -79,7 +89,8 @@ def fixed_limits(
 def extreme_row_p_value(fitted: RegressionResultsWrapper) -> float:
     """Is the largest error too big to be chance, given how many rows there are?"""
     largest = np.abs(studentised_residuals(OLSInfluence(fitted), fitted.df_resid)).max()
-    return float(min(1.0, 2 * len(fitted.resid) * stats.t.sf(largest, fitted.df_resid - 1)))
+    p_value = 2 * len(fitted.resid) * stats.t.sf(largest, fitted.df_resid - 1)
+    return float(np.minimum(p_value, 1.0))  # unlike min(), this keeps a missing value missing
 
 
 def studentised_residuals(influence: OLSInfluence, spare_rows: float) -> np.ndarray:
@@ -92,13 +103,20 @@ def studentised_residuals(influence: OLSInfluence, spare_rows: float) -> np.ndar
 
 
 def decide(evidence: Evidence, cutoff: float) -> Answer:
-    fired = {cause: p for cause, p in evidence.p_values.items() if p < cutoff}
+    fired = {cause: p for cause, p in evidence.p_values.items() if valid(p, cause) < cutoff}
     findings = tuple(cause for cause in FIXES if cause in fired or cause in evidence.over_limit)
     if fired:
         cause = min((name for name in FIXES if name in fired), key=fired.get)
     else:
         cause = findings[0] if findings else None
     return Answer(cause, FIXES.get(cause), findings)
+
+
+def valid(p_value: float, test: str) -> float:
+    """A missing p-value is never below a cut-off, so without this it would look like no problem."""
+    if np.isnan(p_value):
+        raise ValueError(f"The {test} p-value is not a number")
+    return p_value
 
 
 def independent_columns(inputs: pd.DataFrame) -> list[str]:

@@ -22,6 +22,7 @@ from study_a.separate_tests import (
     extreme_row_p_value,
     fixed_limits,
     independent_columns,
+    valid,
 )
 
 ROWS_PER_PRODUCT = 20
@@ -87,15 +88,16 @@ def decide(evidence: Evidence, cutoff: float) -> Answer:
     fixes: dict[str, str] = {}  # in the order the problems are named
     corrections = 0
     for test in evidence.average:
-        if not test.p_value < cutoff:
+        if not valid(test.p_value, "joint") < cutoff:
             break
         fixes[test.cause] = test.fix
         corrections += 1
     later = evidence.later[corrections]
-    if later["spread"] < cutoff:
+    if valid(later["spread"], "spread") < cutoff:
         fixes["spread"] = FIXES["spread"]
     else:
-        fired = [name for name in ("influence", "normality") if later.get(name, 1.0) < cutoff]
+        last = [name for name in ("influence", "normality") if name in later]
+        fired = [name for name in last if valid(later[name], name) < cutoff]
         fixes |= {name: FIXES[name] for name in sorted(fired, key=later.get)}
     for name in evidence.over_limit:
         fixes.setdefault(name, FIXES[name])
@@ -132,8 +134,7 @@ def average_test(
         places = [place for place, name in enumerate(everything, start=1) if name in names]
         if not places:
             return 1.0
-        p = float(fitted.f_test(np.eye(len(fitted.params))[places]).pvalue)
-        return 1.0 if np.isnan(p) else p  # HC3 breaks down if one row fixes a coefficient alone
+        return float(fitted.f_test(np.eye(len(fitted.params))[places]).pvalue)
 
     alone = {"shape": p_value(*curves)} if "shape" in left else {}
     if "time" in left:

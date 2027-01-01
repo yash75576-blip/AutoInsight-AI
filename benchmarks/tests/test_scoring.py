@@ -50,6 +50,9 @@ def test_scores_by_hand():
     table = score(answers, labels, dict.fromkeys(answers, 200))
     shares = {(row.case, row.score): (row.share, row.tables) for row in table.itertuples()}
     assert shares == {
+        ("shape", "failed"): (0.0, 2),
+        ("time", "failed"): (0.0, 1),
+        ("none", "failed"): (0.0, 2),
         ("shape", "correct_cause"): (0.5, 2),
         ("shape", "correct_fix"): (0.5, 2),
         ("shape", "extra_findings"): (0.5, 2),
@@ -59,6 +62,20 @@ def test_scores_by_hand():
     }
     without = score(answers, labels, dict.fromkeys(answers, 200), score_fix=False)
     assert "correct_fix" not in set(without.score)
+
+
+def test_a_failure_counts_against_the_method():
+    labels = [label("a", ["shape"], ["spline"], "s_shape", 0.5), label("b", [])]
+    answers = dict.fromkeys("ab", Answer.failed("it broke"))
+    table = score(answers, labels, dict.fromkeys("ab", 200))
+    assert {(row.case, row.score): row.share for row in table.itertuples()} == {
+        ("shape", "failed"): 1.0,
+        ("shape", "correct_cause"): 0.0,
+        ("shape", "correct_fix"): 0.0,
+        ("shape", "extra_findings"): 0.0,  # nothing was named
+        ("none", "failed"): 1.0,
+        ("none", "false_alarm"): 1.0,
+    }
 
 
 def test_forms_are_never_combined():
