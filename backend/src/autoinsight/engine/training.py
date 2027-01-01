@@ -62,6 +62,7 @@ class Experiment:
     split: Split
     rows_without_target: int
     rows_without_time: int
+    times: pd.Series | None = None  # when each row happened, if the user declared an order
     test_openings: list[str] = field(default_factory=list)  # model names, in order
 
     @property
@@ -139,6 +140,7 @@ def create_experiment(
         split=split,
         rows_without_target=without_target,
         rows_without_time=without_time,
+        times=times,
     )
 
 
