@@ -7,10 +7,11 @@ Tests whether the diagnostics engine names the right cause. The rules are in
 |---|---|
 | `study_a/practice.py` | Makes the public practice data and its labels |
 | `study_a/separate_tests.py` | Method 2: each test alone, smallest p-value wins |
+| `study_a/combined_tests.py` | Method 3: tests groups together, corrects, then tests again |
 | `study_a/scoring.py` | Sets the cut-offs and scores the answers |
-| `study_a/run_practice.py` | Tries the engine and method 2 on practice data |
+| `study_a/run_practice.py` | Tries the engine and methods 2 and 3 on practice data |
 
-Still to come: method 3 and the heteroTests script.
+Still to come: the heteroTests script.
 
 Run from this folder:
 

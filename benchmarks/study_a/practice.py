@@ -22,7 +22,8 @@ CURVE_STRENGTHS = (0.25, 0.5, 1.0)
 SPREAD_STRENGTHS = (0.2, 0.4, 0.8)
 TIME_STRENGTHS = (0.2, 0.4, 0.7)  # how much of each error carries over to the next row
 
-# Each curve, and the fixes that suit it. A test checks that these labels are fair.
+# Each curve, and the fixes that suit it: those that can follow more than half of it. A test checks
+# this. Curves that need log_target are left out, because they also cause uneven noise.
 CURVES = {
     "hinge": (lambda x: np.maximum(x[:, 0], 0), ["squared_terms", "spline"]),
     "levelling_off": (lambda x: np.tanh(x[:, 0] + 1), ["squared_terms", "spline"]),
@@ -103,6 +104,8 @@ def make_practice(
                 "id": name,
                 "true_causes": [] if case == "none" else [case],
                 "acceptable_fixes": CURVES[form][1] if case == "shape" else [],
+                "form": form or None,
+                "strength": strength or None,
             }
         )
     return tables, labels

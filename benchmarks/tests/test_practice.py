@@ -20,7 +20,7 @@ def test_tables_give_no_clue_about_the_case():
     assert len({tuple(table.columns) for table in tables.values()}) == 1
     for table in tables.values():
         assert list(table["time"]) == list(range(1, len(table) + 1))
-    assert set(labels[0]) == {"id", "true_causes", "acceptable_fixes"}
+    assert set(labels[0]) == {"id", "true_causes", "acceptable_fixes", "form", "strength"}
 
 
 def test_no_table_has_strongly_overlapping_columns():

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import statsmodels.api as sm
 from scipy import stats
+from statsmodels.regression.linear_model import RegressionResultsWrapper
 from statsmodels.stats.diagnostic import acorr_breusch_godfrey, het_breuschpagan, linear_reset
 from statsmodels.stats.outliers_influence import OLSInfluence
 
@@ -49,27 +50,36 @@ class Evidence:
 def find_evidence(inputs: pd.DataFrame, target: np.ndarray) -> Evidence:
     """`inputs` and `target` must be the development rows, in time order."""
     kept = independent_columns(inputs)
-    over_limit = ["redundant_columns"] if len(kept) < inputs.shape[1] else []
     exog = sm.add_constant(inputs[kept].to_numpy(dtype=float), has_constant="add")
     fitted = sm.OLS(np.asarray(target, dtype=float), exog).fit()
-    influence = OLSInfluence(fitted)
-    rows = len(fitted.resid)
-
-    largest = np.abs(studentised_residuals(influence, fitted.df_resid)).max()
     p_values = {
         "shape": linear_reset(fitted, power=3, test_type="fitted", use_f=True).pvalue,
         "spread": het_breuschpagan(fitted.resid, exog)[1],  # Koenker's version by default
         "time": acorr_breusch_godfrey(fitted, nlags=1, result_object=False)[1],
-        "influence": min(1.0, 2 * rows * stats.t.sf(largest, fitted.df_resid - 1)),
+        "influence": extreme_row_p_value(fitted),
     }
-    if rows <= MAX_SHAPIRO_ROWS:
+    if len(inputs) <= MAX_SHAPIRO_ROWS:
         p_values["normality"] = stats.shapiro(fitted.resid).pvalue
+    p_values = {cause: float(p) for cause, p in p_values.items()}
+    return Evidence(p_values, fixed_limits(inputs, kept, fitted))
 
-    if influence.cooks_distance[0].max() > COOK_LIMIT:
-        over_limit.append("influence")
-    if largest_vif(inputs[kept]) > VIF_LIMIT:
-        over_limit.append("collinearity")
-    return Evidence({cause: float(p) for cause, p in p_values.items()}, tuple(over_limit))
+
+def fixed_limits(
+    inputs: pd.DataFrame, kept: list[str], fitted: RegressionResultsWrapper
+) -> tuple[str, ...]:
+    """Alarms that do not depend on the cut-off. Method 3 uses the same ones."""
+    alarms = {
+        "redundant_columns": len(kept) < inputs.shape[1],
+        "influence": OLSInfluence(fitted).cooks_distance[0].max() > COOK_LIMIT,
+        "collinearity": largest_vif(inputs[kept]) > VIF_LIMIT,
+    }
+    return tuple(name for name, alarm in alarms.items() if alarm)
+
+
+def extreme_row_p_value(fitted: RegressionResultsWrapper) -> float:
+    """Is the largest error too big to be chance, given how many rows there are?"""
+    largest = np.abs(studentised_residuals(OLSInfluence(fitted), fitted.df_resid)).max()
+    return float(min(1.0, 2 * len(fitted.resid) * stats.t.sf(largest, fitted.df_resid - 1)))
 
 
 def studentised_residuals(influence: OLSInfluence, spare_rows: float) -> np.ndarray:

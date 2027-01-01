@@ -44,8 +44,12 @@ def score(
     sizes: Mapping[str, int],
     *,
     score_fix: bool = True,
+    by_strength: bool = False,
 ) -> pd.DataFrame:
-    """Score one method. Each row is one score, for one case and one table size."""
+    """Score one method. Each row is one score, for one case, form and table size.
+
+    Forms are never combined, because the total would depend mostly on our mix of curves.
+    """
     expected = [label["id"] for label in labels]
     if len(set(expected)) != len(expected):
         raise ValueError("Two labels have the same ID")
@@ -58,20 +62,26 @@ def score(
         if len(truth) > 1:
             raise ValueError("Tables with several causes are not scored yet")
         case = truth[0] if truth else "none"
-        size = sizes[label["id"]]
+        if case == "shape" and not label["form"]:
+            raise ValueError("Every curve needs its form, because forms are scored separately")
+        setting = (case, label["form"] or "-")
+        if by_strength:
+            setting += (label["strength"] or 0.0,)
+        setting += (sizes[label["id"]],)
         if not truth:
-            marks.setdefault((case, size, "false_alarm"), []).append(bool(answer.findings))
+            marks.setdefault((*setting, "false_alarm"), []).append(bool(answer.findings))
             continue
-        marks.setdefault((case, size, "correct_cause"), []).append(answer.cause in truth)
+        marks.setdefault((*setting, "correct_cause"), []).append(answer.cause in truth)
         extra = bool(set(answer.findings) - set(truth))
-        marks.setdefault((case, size, "extra_findings"), []).append(extra)
+        marks.setdefault((*setting, "extra_findings"), []).append(extra)
         if score_fix and case == "shape":
             right = answer.fix in label["acceptable_fixes"]
-            marks.setdefault((case, size, "correct_fix"), []).append(right)
+            marks.setdefault((*setting, "correct_fix"), []).append(right)
 
+    keys = ["case", "form", *(["strength"] if by_strength else []), "rows", "score"]
     rows = []
-    for (case, size, name), values in sorted(marks.items()):
+    for key, values in sorted(marks.items()):
         interval = binomtest(sum(values), len(values)).proportion_ci(0.95, method="wilson")
         share = sum(values) / len(values)
-        rows.append((case, size, name, share, interval.low, interval.high, len(values)))
-    return pd.DataFrame(rows, columns=["case", "rows", "score", "share", "low", "high", "tables"])
+        rows.append((*key, share, interval.low, interval.high, len(values)))
+    return pd.DataFrame(rows, columns=[*keys, "share", "low", "high", "tables"])

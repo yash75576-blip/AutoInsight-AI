@@ -18,11 +18,10 @@ def evidence_for(table):
     return find_evidence(table.drop(columns=["time", "y"]), table["y"].to_numpy())
 
 
-def test_cars_values_unverified():
-    """UNVERIFIED: the two expected values were typed from memory, not copied from R output.
+def test_matches_published_r_output_on_cars():
+    """R's bptest and shapiro.test on lm(dist ~ speed, cars), as published here:
+    https://rstudio-pubs-static.s3.amazonaws.com/1029474_f603f22abf134338b6a5f2553eefe1a3.html
 
-    To check them in R, with model <- lm(dist ~ speed, cars):
-    lmtest::bptest(model) for spread, and shapiro.test(resid(model)) for normality.
     The linked-errors test (time) is not checked here.
     """
     speed = [4, 4, 7, 7, 8, 9, 10, 10, 10, 11, 11, 12, 12, 12, 12, 13, 13, 13, 13, 14, 14, 14, 14]

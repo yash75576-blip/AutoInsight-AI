@@ -22,14 +22,20 @@ def test_rate_rises_for_everyone_if_one_method_cannot_reach_it():
     assert cutoffs == {"good": 0.02, "stuck": 0.0005}
 
 
-def label(name, causes, fixes=()):
-    return {"id": name, "true_causes": list(causes), "acceptable_fixes": list(fixes)}
+def label(name, causes, fixes=(), form=None, strength=None):
+    return {
+        "id": name,
+        "true_causes": list(causes),
+        "acceptable_fixes": list(fixes),
+        "form": form,
+        "strength": strength,
+    }
 
 
 def test_scores_by_hand():
     labels = [
-        label("a", ["shape"], ["spline"]),
-        label("b", ["shape"], ["spline"]),
+        label("a", ["shape"], ["spline"], "s_shape", 0.5),
+        label("b", ["shape"], ["spline"], "s_shape", 1.0),
         label("c", ["time"]),
         label("d", []),
         label("e", []),
@@ -53,6 +59,29 @@ def test_scores_by_hand():
     }
     without = score(answers, labels, dict.fromkeys(answers, 200), score_fix=False)
     assert "correct_fix" not in set(without.score)
+
+
+def test_forms_are_never_combined():
+    labels = [
+        label("a", ["shape"], ["spline"], "s_shape", 0.5),
+        label("b", ["shape"], ["spline"], "s_shape", 1.0),
+        label("c", ["shape"], ["interaction"], "product", 1.0),
+    ]
+    right = Answer("shape", "spline", ("shape",))
+    answers, sizes = dict.fromkeys("abc", right), dict.fromkeys("abc", 200)
+    fixes = score(answers, labels, sizes).query("score == 'correct_fix'")
+    assert list(zip(fixes.form, fixes.share, fixes.tables, strict=True)) == [
+        ("product", 0.0, 1),
+        ("s_shape", 1.0, 2),
+    ]
+    split = score(answers, labels, sizes, by_strength=True).query("score == 'correct_fix'")
+    assert list(zip(split.form, split.strength, strict=True)) == [
+        ("product", 1.0),
+        ("s_shape", 0.5),
+        ("s_shape", 1.0),
+    ]
+    with pytest.raises(ValueError, match="needs its form"):
+        score({"a": right}, [label("a", ["shape"], ["spline"])], {"a": 200})
 
 
 def test_refuses_missing_answers():
