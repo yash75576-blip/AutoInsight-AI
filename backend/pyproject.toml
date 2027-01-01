@@ -5,8 +5,10 @@ description = "The AutoInsight AI engine: reads a table and describes it honestl
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "lightgbm>=4.7.0",
     "pandas>=3.1.2",
     "pyarrow>=27.0.0",
+    "scikit-learn>=1.10.0",
 ]
 
 [build-system]
