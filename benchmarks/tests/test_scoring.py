@@ -1,0 +1,60 @@
+import pytest
+
+from study_a.scoring import CUTOFFS, calibrate, choose_cutoff, score
+from study_a.separate_tests import Answer
+
+QUIET = Answer(None, None, ())
+
+
+def test_cutoffs_match_the_spec():
+    assert (CUTOFFS[0], CUTOFFS[1], CUTOFFS[-1], len(CUTOFFS)) == (0.0005, 0.001, 0.05, 100)
+
+
+@pytest.mark.parametrize("slope", [0.5, 1, 1.7, 4, 30, 99])
+def test_finds_the_same_cutoff_as_trying_them_all(slope):
+    allowed = [cutoff for cutoff in CUTOFFS if slope * cutoff <= 0.05]
+    assert choose_cutoff(lambda cutoff: slope * cutoff, 0.05) == max(allowed)
+
+
+def test_rate_rises_for_everyone_if_one_method_cannot_reach_it():
+    shared, cutoffs = calibrate({"good": lambda c: 4 * c, "stuck": lambda c: 0.08 + c})
+    assert shared == pytest.approx(0.0805)
+    assert cutoffs == {"good": 0.02, "stuck": 0.0005}
+
+
+def label(name, causes, fixes=()):
+    return {"id": name, "true_causes": list(causes), "acceptable_fixes": list(fixes)}
+
+
+def test_scores_by_hand():
+    labels = [
+        label("a", ["shape"], ["spline"]),
+        label("b", ["shape"], ["spline"]),
+        label("c", ["time"]),
+        label("d", []),
+        label("e", []),
+    ]
+    answers = {
+        "a": Answer("shape", "spline", ("shape", "spread")),
+        "b": QUIET,  # finding nothing counts as wrong
+        "c": Answer("time", "lagged_features", ("time",)),
+        "d": Answer("collinearity", "drop_columns", ("collinearity",)),  # a limit counts too
+        "e": QUIET,
+    }
+    table = score(answers, labels, dict.fromkeys(answers, 200))
+    shares = {(row.case, row.score): (row.share, row.tables) for row in table.itertuples()}
+    assert shares == {
+        ("shape", "correct_cause"): (0.5, 2),
+        ("shape", "correct_fix"): (0.5, 2),
+        ("shape", "extra_findings"): (0.5, 2),
+        ("time", "correct_cause"): (1.0, 1),
+        ("time", "extra_findings"): (0.0, 1),
+        ("none", "false_alarm"): (0.5, 2),
+    }
+    without = score(answers, labels, dict.fromkeys(answers, 200), score_fix=False)
+    assert "correct_fix" not in set(without.score)
+
+
+def test_refuses_missing_answers():
+    with pytest.raises(ValueError, match="exactly one answer"):
+        score({}, [label("a", [])], {"a": 200})
