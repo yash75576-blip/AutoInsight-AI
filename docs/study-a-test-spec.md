@@ -1,6 +1,6 @@
 # Study A test spec
 
-Status: draft by Person B, 1 January 2027. Nothing here is final until we both approve it.
+Status: draft by Person B, 1 January 2027, with Yash's five changes. Final once we both approve it.
 
 **Question:** does our engine find the right cause and the right fix more often than two simpler
 methods, when all of them raise the same share of false alarms?
@@ -9,12 +9,12 @@ This file is public, so it never states the final data's settings, strengths, si
 
 ## Cases and labels
 
-| Case | `true_causes` | Fixes that can be right |
+| Case | `true_causes` | `acceptable_fixes` |
 |---|---|---|
 | No problem | none | none |
 | Curve | `shape` | Those that suit the planted curve: `squared_terms`, `spline`, `log_target` or `interaction` |
-| Uneven noise | `spread` | `robust_standard_errors`, `weighted_least_squares`; `log_target` only if it suits the planted noise |
-| Errors linked over time | `time` | `lagged_features` |
+| Uneven noise | `spread` | Not scored |
+| Errors linked over time | `time` | Not scored |
 
 Each dataset gets a label when it is made, and the label is never edited after seeing results:
 
@@ -22,52 +22,89 @@ Each dataset gets a label when it is made, and the label is never edited after s
 {"id": "p-0001", "true_causes": ["shape"], "acceptable_fixes": ["squared_terms", "spline"]}
 ```
 
-**No clues in the data.** Every table has a time column and neutral names (`x1`, `x2`), and file
-names do not reveal the case. Otherwise a time column would give away the time case.
+**Clean tables** have a straight-line relationship, even, independent and normal noise, and no
+planted extreme rows. No table in any case has strongly overlapping columns (every VIF is below 5),
+because that would be a second problem missing from the label.
+
+**No clues in the data.** Every table has the same kind of `time` column and neutral input names
+(`x1`, `x2`), and file names do not reveal the case.
+
+## What every method receives
+
+- `time` counts the rows: 1, 2, 3 and so on. It gives the order only and is never an input.
+- Our engine gets `time_column="time"` and also `leave_out={"time"}`. Without the second, the engine
+  uses the column as an input if the rows are shuffled or the numbers have gaps.
+- All methods use the engine's development rows, in time order. With a time column, those are the
+  earliest 80%. Table sizes in the results count these rows.
 
 ## Three separate sets
 
 | Set | Used for | Who sees it |
 |---|---|---|
 | Practice | Building and tuning | Both of us, may be public |
-| Calibration | Clean tables only, to set each method's cut-off | Person B, until the engine is frozen |
-| Final | The result, run once | Person B, until the engine is frozen |
+| Calibration | Clean tables only, to set each method's cut-off | Person B, until the freeze |
+| Final | The result, run once | Person B, until the freeze |
 
 The final set may contain forms that are not in the practice set. Private files stay outside the
-repository folder. Before the freeze, Person B publishes a SHA-256 fingerprint of the private
-settings file, which later proves that it was not changed.
+repository folder.
+
+**Fingerprint.** The private settings file holds a random secret of at least 32 bytes, so that
+nobody can guess the settings and check them against the fingerprint. A private list gives the
+SHA-256 of the settings file, the data-making code, the library versions, and the calibration and
+final tables and labels. We publish only the SHA-256 of that list. After the final run we publish
+everything, so that anyone can check it.
 
 ## Methods
 
-1. **Our engine:** `diagnose(experiment, alpha=...)`.
-2. **Separate tests:** each test runs alone. If several fire, the smallest p-value is the cause.
-   Each cause maps to one usual fix.
-3. **Based on McGuirk, Driscoll and Alwang (1993):** individual and joint tests. The exact rules go
-   here, and are committed before anyone sees a score. *To do after reading the full paper.*
+Each method has one cut-off, `c`. Person B writes methods 2 and 3, the heteroTests script and the
+scoring code. Yash reviews them all.
 
-All methods get the same tables and the same rows. Person B writes methods 2 and 3, and Yash
-reviews them, so that the engine's author does not build its competitors.
+**1. Our engine.** `diagnose(experiment, alpha=c)`. Its cause is `root_cause`.
+
+**2. Separate tests.** Each test runs once, on the same straight-line model, and ignores the others.
+
+| Cause | Test | Alarm when | Its one fix |
+|---|---|---|---|
+| `redundant_columns` | Columns that others determine exactly | Any are found | `drop_columns` |
+| `shape` | Ramsey RESET, with the prediction squared and cubed | p < c | `squared_terms` |
+| `spread` | Breusch-Pagan (Koenker's version) | p < c | `weighted_least_squares` |
+| `time` | Breusch-Godfrey, one row back | p < c | `lagged_features` |
+| `influence` | Largest studentised residual, with p multiplied by the number of rows; and Cook's distance | p < c, or Cook's distance above 0.5 | `inspect_rows` |
+| `normality` | Shapiro-Wilk, up to 5,000 rows | p < c | `bootstrap_intervals` |
+| `collinearity` | VIF | Above 10 | `drop_columns` |
+
+If several fire, the smallest p-value is the cause. Alarms without a p-value (redundant columns,
+Cook's distance, VIF) are the cause only if no p-value test fires. Ties go to the higher row.
+
+**3. Based on McGuirk, Driscoll and Alwang (1993).** Individual and joint tests. The exact rules go
+here, and are committed before anyone sees a score. *To do after reading the full paper.*
 
 **Extra comparison: [heteroTests](https://cran.r-project.org/package=heteroTests) 0.17.0 (R).** It
-covers uneven noise only, so it runs on the no problem, curve and uneven noise cases and is
-reported in its own table. It names `spread` when White's or Koenker's test, its two default tests,
-passes our cut-off. We score its cause and false alarms, but not its fix, because its advice is a
-list without a single first choice. It cannot name a curve, and the report must say so.
+runs its two default tests, White's and Koenker's, and names `spread` when either has p < c. It has
+its own cut-off, set on the calibration tables like the others. It covers uneven noise only, so it
+runs on the no problem, curve and uneven noise cases and is reported in its own table. It cannot
+name a curve, and the report must say so.
 
 ## Scores
 
 | Score | Counted as | Out of |
 |---|---|---|
-| Correct cause | `root_cause` is in `true_causes` | All tables with a problem. Finding nothing counts as wrong |
-| Correct fix | The first fix listed for the root cause is in `acceptable_fixes` | The same tables |
-| False alarm | Any finding at all, from any check | All clean tables |
+| Correct cause | The named cause is in `true_causes` | All tables with a problem. Finding nothing counts as wrong |
+| Correct fix | The first fix for the named cause is in `acceptable_fixes` | Curve tables only. Not scored for heteroTests |
+| False alarm | Any finding at all, from any check, including VIF and Cook's distance | All clean tables |
 
+- "Correct fix" covers curves only, because the other cases have too little choice of fix for it to
+  add anything to "correct cause".
 - Report each case and table size separately, with 95% intervals, including where we lose.
 - Also report extra findings: problems named that were not planted.
 - Tables with several causes come later. Score `findings` against the whole list for those.
 
-**Cut-offs.** For each table size, set each method's cut-off so that it reports a problem in 5% of
-calibration tables. Then check that rate on the final clean tables.
+**Cut-offs.** For each table size, each method gets the largest `c` that reports a problem in at
+most 5% of calibration tables. If a method cannot get down to 5%, raise the shared rate for all
+methods at that size to the lowest rate they can all reach. Do this before opening the final set,
+then check the rate on the final clean tables.
+
+This 5% is for a whole method. The plan's 3% to 7% target is for each single check.
 
 **How many.** 2,000 calibration and 1,000 final clean tables per size, and 200 per problem setting.
 With 1,000 tables, a true 5% rate is measured to about ±1.4 points. With 200, an 80% score is
@@ -76,17 +113,13 @@ measured to about ±5.5 points.
 ## Order of work
 
 1. Approve this spec.
-2. Commit the rules for both baselines and the heteroTests comparison.
-3. Build and share the practice data.
-4. Publish the fingerprint, then freeze the engine with a Git tag.
-5. Set the cut-offs, run the final set once, and publish everything.
+2. Build and share the practice data.
+3. Write, review and commit methods 2 and 3, the heteroTests script and the scoring code, using
+   practice data only. Person B's code does not change after this step.
+4. Make the calibration and final sets, and publish the fingerprint.
+5. Freeze the engine, both rival methods, the heteroTests script and the scoring code with one Git
+   tag. Check that Person B's code is unchanged since step 3.
+6. Set the cut-offs and publish them.
+7. Run the final set once, and publish everything.
 
-If a bug forces a change after step 5, fix it, make a new final set, and report both runs.
-
-## To decide together
-
-- [ ] Is 5% of clean tables the right shared rate? The plan's 3% to 7% target is for each check,
-      not for the whole engine.
-- [ ] The VIF and Cook's distance limits ignore `alpha`. What do we do if they alone exceed 5%?
-- [ ] The engine always lists `robust_standard_errors` first for `spread`, and `time` has one fix.
-      For those cases "correct fix" adds little to "correct cause". Is that acceptable?
+If a bug forces a change to any frozen code, fix it, make a new final set, and report both runs.
