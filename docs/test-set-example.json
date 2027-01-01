@@ -1,0 +1,15 @@
+{
+  "openings": [
+    {
+      "model": "linear",
+      "opened_at": "2027-01-01T18:26:01+00:00",
+      "scores": {
+        "rmse": 43.64085498796685,
+        "mae": 36.7137632685385,
+        "r2": 0.9671687885851078
+      },
+      "model_file": "linear.joblib",
+      "model_sha256": "91cb172ed994a46bb9eb5e909428447b52cdd709aff0ea27a5896f6c463dafc8"
+    }
+  ]
+}

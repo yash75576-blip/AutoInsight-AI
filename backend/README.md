@@ -9,4 +9,5 @@ uv run pytest
 uv run ruff check .
 ```
 
-How the data engine works: [docs/engine/data.md](../docs/engine/data.md).
+How each part works: [data](../docs/engine/data.md), [training](../docs/engine/training.md),
+[diagnostics](../docs/engine/diagnostics.md) and [saved runs](../docs/engine/runs.md).
