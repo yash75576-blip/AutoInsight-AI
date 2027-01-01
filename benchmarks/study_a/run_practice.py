@@ -114,8 +114,10 @@ def main(calibration_tables: int = 100, repeats: int = 2) -> None:
     print("\nPRACTICE DATA. Not a result, do not quote.")
     print("Method 2 only ever suggests squared_terms for a curve, so it cannot get the fix right")
     print("where only spline or interaction suits: here, s_shape and product.")
-    for method, found in answers.items():
-        print(f"\n{method}\n{score(found, labels, sizes).round(3).to_string(index=False)}")
+    for title, by_strength in [("MAIN TABLE", False), ("SECOND TABLE, by strength", True)]:
+        for method, found in answers.items():
+            table = score(found, labels, sizes, by_strength=by_strength)
+            print(f"\n{title}: {method}\n{table.round(3).to_string(index=False)}")
     print(
         "\nheteroTests (separate table). It only looks for uneven noise, so it cannot name a curve."
     )

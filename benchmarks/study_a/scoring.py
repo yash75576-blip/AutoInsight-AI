@@ -49,6 +49,7 @@ def score(
     """Score one method. Each row is one score, for one case, form and table size.
 
     Forms are never combined, because the total would depend mostly on our mix of curves.
+    The main table leaves `by_strength` off. The second table turns it on.
     """
     expected = [label["id"] for label in labels]
     if len(set(expected)) != len(expected):

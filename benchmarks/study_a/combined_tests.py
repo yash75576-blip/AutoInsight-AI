@@ -1,8 +1,8 @@
 """Method 3: test groups of problems together, correct what is found, then test again.
 
-Our own fixed rules, written in docs/study-a-test-spec.md before this file. Joint tests like these
-are recommended by McGuirk, Driscoll and Alwang (1993) and Spanos (2018, section 5.1.1). This does
-not reproduce either.
+Our own fixed rules, from docs/study-a-test-spec.md, which also says what changed after the practice
+runs. Joint tests like these are recommended by McGuirk, Driscoll and Alwang (1993) and Spanos
+(2018, section 5.1.1). This does not reproduce either.
 """
 
 from dataclasses import dataclass
@@ -25,6 +25,7 @@ from study_a.separate_tests import (
 )
 
 ROWS_PER_PRODUCT = 20
+FAR_OUT = 2  # standard deviations; the curve tests move values beyond this back to it
 CURVE_FIXES = {"squares": "squared_terms", "cubes": "spline", "products": "interaction"}
 
 
@@ -55,7 +56,9 @@ def find_evidence(inputs: pd.DataFrame, target: np.ndarray) -> Evidence:
     x = inputs[kept].astype(float).reset_index(drop=True)
     x = (x - x.mean()) / x.std(ddof=0)
     y = pd.Series(np.asarray(target, dtype=float))
-    curves = curve_terms(x)
+    # A far-out value has a huge cube, so one row could decide the test. The correction is real.
+    tested_curves = curve_terms(x.clip(-FAR_OUT, FAR_OUT))
+    real_curves = curve_terms(x)
     design = x
     model = fit(y, design)
     over_limit = fixed_limits(inputs, kept, model)
@@ -63,16 +66,17 @@ def find_evidence(inputs: pd.DataFrame, target: np.ndarray) -> Evidence:
     average, later = [], [later_tests(model, x)]
     left = ["shape", "time"]
     while left:
-        test = average_test(model.resid, design, curves, left)
+        test = average_test(model.resid, design, tested_curves, left)
         average.append(test)
         left.remove(test.cause)
         if test.cause == "shape":
-            design = pd.concat([design, *curves.values()], axis=1)
+            design = pd.concat([design, *real_curves.values()], axis=1)
         else:
             previous = pd.concat([y.rename("y"), x], axis=1).shift(1).add_prefix("previous ")
             design = pd.concat([design, previous], axis=1).iloc[1:]
             y, x = y.iloc[1:], x.iloc[1:]
-            curves = {kind: terms.iloc[1:] for kind, terms in curves.items()}
+            tested_curves = {kind: terms.iloc[1:] for kind, terms in tested_curves.items()}
+            real_curves = {kind: terms.iloc[1:] for kind, terms in real_curves.items()}
         design = design[independent_columns(design)]
         model = fit(y, design)
         later.append(later_tests(model, x))

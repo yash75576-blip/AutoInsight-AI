@@ -44,8 +44,9 @@ def test_joint_test_matches_a_calculation_by_hand():
     x = ((inputs - inputs.mean()) / inputs.std(ddof=0)).to_numpy()
     line = np.column_stack([np.ones(150), x])
     errors = y - line @ np.linalg.lstsq(line, y, rcond=None)[0]
-    products = [x[:, a] * x[:, b] for a in range(4) for b in range(a + 1, 4)]
-    full = np.column_stack([line, x**2, x**3, *products])[1:]
+    near = np.clip(x, -2, 2)  # pulled in for the curve terms only
+    products = [near[:, a] * near[:, b] for a in range(4) for b in range(a + 1, 4)]
+    full = np.column_stack([line, near**2, near**3, *products])[1:]
     full = np.column_stack([full, errors[:-1]])  # row 1 has no previous error
     inverse = np.linalg.inv(full.T @ full)
     beta = inverse @ full.T @ errors[1:]
@@ -57,6 +58,18 @@ def test_joint_test_matches_a_calculation_by_hand():
     wald = beta[tested] @ np.linalg.solve(covariance[tested, tested], beta[tested])
     expected = stats.f.sf(wald / count, count, 149 - full.shape[1])
     assert find_evidence(inputs, y).average[0].p_value == pytest.approx(expected, rel=1e-6)
+
+
+def test_a_curve_is_corrected_with_the_real_values():
+    """The later tests must see the errors of a model with the real squares, cubes and products."""
+    inputs, y = split(make_table(np.random.default_rng(14), 400, "shape", "hinge", 1.0))
+    found = find_evidence(inputs, y)
+    assert found.average[0].cause == "shape"
+    x = ((inputs - inputs.mean()) / inputs.std(ddof=0)).to_numpy()
+    products = [x[:, a] * x[:, b] for a in range(4) for b in range(a + 1, 4)]
+    model = np.column_stack([np.ones(400), x, x**2, x**3, *products])
+    errors = y - model @ np.linalg.lstsq(model, y, rcond=None)[0]
+    assert found.later[1]["normality"] == pytest.approx(stats.shapiro(errors).pvalue, rel=1e-6)
 
 
 def test_products_need_20_rows_each():
