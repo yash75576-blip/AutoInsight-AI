@@ -12,6 +12,7 @@ from autoinsight.engine.errors import DatasetError
     [
         ("\n\n", "empty_file"),
         ("a,b\n", "no_rows"),
+        ("a\n \n", "no_rows"),
         ("a,b\n1,2\n3\n", "uneven_rows"),
         ("a,b\n1,2\n3,4,5\n", "uneven_rows"),
         ('a,b\n1,"2\n3,4\n', "unreadable_csv"),
@@ -73,3 +74,10 @@ def test_saves_an_exact_copy_and_matching_parquet(load):
     assert (folder / "original.csv").read_text() == content
     pd.testing.assert_frame_equal(pd.read_parquet(dataset.parquet_path), dataset.table)
     assert dataset.table["code"].tolist() == ["007", "010"]
+
+
+@pytest.mark.parametrize("delimiter", [",", ";", "\t", "|"])
+def test_rows_of_empty_cells_are_kept(load, delimiter):
+    table = load(f"a{delimiter}b\n1{delimiter}2\n{delimiter}\n3{delimiter}4\n").table
+    assert len(table) == 3
+    assert table.iloc[1].isna().all()
