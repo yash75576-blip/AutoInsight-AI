@@ -159,8 +159,12 @@ def to_dates(column: pd.Series) -> tuple[pd.Series, str]:
 
 
 def _parse_dates(column: pd.Series, date_format: str) -> pd.Series:
+    if date_format == "ISO8601":
+        # pandas also accepts scraps such as "/1" here, and reads them as the year 0.
+        column = column.where(column.str.match(r"\d{4}", na=False))
     parsed = pd.to_datetime(column, format=date_format, errors="coerce", utc=True)
-    return parsed.dt.tz_localize(None).astype("datetime64[us]")
+    parsed = parsed.dt.tz_localize(None).astype("datetime64[us]")
+    return parsed.where(parsed.dt.year.between(1000, 9999))
 
 
 def _has_id_name(name: str) -> bool:

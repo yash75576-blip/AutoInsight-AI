@@ -72,3 +72,8 @@ def test_user_can_override_the_guess():
     assert read(["007", "010"], "number") == [7, 10]
     with pytest.raises(ValueError):
         read(["1"], "colour")
+
+
+@pytest.mark.parametrize("scrap", ["/1", "0000-01-01", "-1", "1/"])
+def test_scraps_are_not_dates(scrap):
+    assert infer_type(pd.Series([scrap], name="x", dtype="str")).type != "date"

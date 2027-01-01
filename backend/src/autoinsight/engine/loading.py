@@ -52,6 +52,8 @@ def load_csv(path: Path | str, storage_dir: Path | str, filename: str | None = N
     header = _check_rows(path, encoding, delimiter)
     names, renamed = clean_names(header)
     table = _read_table(path, encoding, delimiter, names)
+    if table.empty:  # the only rows held nothing but spaces, which pandas skips
+        raise DatasetError("no_rows", "This file has column names but no rows of data.")
 
     sha256 = _hash_file(path)
     folder = Path(storage_dir) / sha256
