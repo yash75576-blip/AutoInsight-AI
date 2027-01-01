@@ -20,8 +20,12 @@ and writes back progress. It runs one job at a time.
   started. Put each fit in a Windows
   [job object](https://devblogs.microsoft.com/oldnewthing/20131209-00/?p=2433), which ends
   the whole group, including when the worker dies. Test that nothing is left running.
-- **Crashes:** the worker updates a heartbeat. When the worker starts, it marks any job still
-  listed as running as failed, because only one worker may run at a time. Until then, the API
+- **Only one worker:** before it does anything else, the worker takes a lock on a file in `var/`
+  and holds it until it exits. A second worker cannot get the lock, so it stops without touching
+  any job. Use a lock held by the operating system, which is released even after a crash. Do
+  not just check whether a file exists, because a crash would leave that file behind.
+- **Crashes:** the worker updates a heartbeat. Once the worker holds the lock, it marks any job still
+  listed as running as failed. No other worker can be alive, so this is safe. Until then, the API
   shows a job with an old heartbeat as "not responding" but does not change it.
 - **Half-written files:** write to a temporary name, then rename when complete.
 - **Windows:** new processes start fresh there, so pass file paths and settings, not open

@@ -9,10 +9,13 @@ quoting it anywhere. The "Read" lines say how much of each source these notes re
    and Alwang showed it with simulations in 1993. We must cite them and not claim the idea.
    Their approach also uses joint tests to help find the source, and re-runs the tests after
    the model is changed. A person does those steps by hand.
-2. **Intelligent ML Studio leaves the clearest gap.** It gives rule-based advice but does
+2. **Our order of checks is not new either.** Spanos (2018) tests the average relationship and the
+   spread of the noise with joint tests, and says normality should be tested last. He also writes
+   that no systematic way to apply these tests has emerged. That is the gap we work on.
+3. **Intelligent ML Studio leaves the clearest gap.** It gives rule-based advice but does
    not measure how often its rules are right. It lists that as future work, so the gap
    may close.
-3. **Neither leakage paper tests an automatic leakage detector.** Our leakage checks need
+4. **Neither leakage paper tests an automatic leakage detector.** Our leakage checks need
    their own measured error rates.
 
 ## The three core papers
@@ -66,7 +69,7 @@ models did not perform meaningfully better than logistic regression in those fou
 ### 3. Not All Data Leakage Is Equal (Sharma, arXiv, 2026)
 
 [Paper](https://arxiv.org/abs/2611.18598). Read: full text, by AI summary. It is a
-preprint: the PDF is dated 31 August 2026 and it was submitted to arXiv on 3 November 2026.
+preprint, submitted to arXiv on 31 August 2026.
 
 **What it does.** Runs 600 paired comparisons: 8 datasets, 5 mistakes, 3 models, 5 splits.
 
@@ -98,7 +101,7 @@ this test, inflation was 5.87 points at about 2 rows per category and 0.61 at ab
 | Work | Finds | Names the cause | Applies a fix and re-tests | Error rates |
 |---|---|---|---|---|
 | [McGuirk, Driscoll and Alwang, 1993](https://ideas.repec.org/a/oup/ajagec/v75y1993i4p1044-1055..html) (abstract, plus a [later paper](https://vtechworks.lib.vt.edu/server/api/core/bitstreams/69a51824-9363-4d4d-b7ff-c45bb6180b3b/content) that applies the approach) | Regression misspecification, with individual and joint tests | Joint tests help a person find the source | By hand: change the model, then run the same tests again | Monte Carlo study |
-| [Spanos, 2018](https://econpapers.repec.org/RePEc:bla:jecsur:v:32:y:2018:i:2:p:541-577) (abstract only) | Misspecification, with joint tests | Not stated | Not stated | Not stated |
+| [Spanos, 2018](https://econpapers.repec.org/RePEc:bla:jecsur:v:32:y:2018:i:2:p:541-577) ([full text](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf), most of it read by AI summary) | Misspecification, with joint tests | Says directional tests can point to the source | By hand, using judgement | Not stated |
 | [Autometrics examples, 2020](https://www.nuffield.ox.ac.uk/economics/Papers/2020/2020W04_RobustDiscovery.pdf) | RESET, uneven variance, autocorrelation, normality | No, the researcher interprets | Tests are used in model selection; no automatic fix described | Yes, for choosing variables |
 | [gvlma](https://search.r-project.org/CRAN/refmans/gvlma/html/00gvlma.package.html) (R) and its [2006 paper](https://pmc.ncbi.nlm.nih.gov/articles/pmid/20157621) | One global test and four directional tests | Partly. The paper treats the directional tests as guidelines | By hand, in the paper's examples | Yes: simulated false-alarm rates and power for the tests |
 | [rempsyc](https://cloud.r-project.org/web/packages/rempsyc/vignettes/assumptions.html) (R) | Normality, uneven variance, autocorrelation | No | No | Not stated |
@@ -114,5 +117,9 @@ has done it.
 
 - [ ] McGuirk, Driscoll and Alwang in full, through the college library. **Most important.**
       Compare their testing strategy with our seven-step order.
-- [ ] Spanos 2018 in full, for his joint tests.
+- [ ] [Spanos 2018](https://summerseminarphilstat.com/wp-content/uploads/2019/03/spanos-2018-jes-1.pdf) in full. It is free to read, so start here.
 - [ ] Papers that cite McGuirk, especially any software built on it.
+- [ ] SAM, "An Interactive Regression Program" for GAUSS, by Robertson, McGuirk and Spanos. A
+      footnote in the [1995 paper](https://vtechworks.lib.vt.edu/server/api/core/bitstreams/69a51824-9363-4d4d-b7ff-c45bb6180b3b/content)
+      names it. We found no manual or other description, so we do not know if it named causes
+      or applied fixes. Ask a librarian, or Virginia Tech.
