@@ -28,6 +28,9 @@ Each warning has a `code` for the program, and a `message` to show the user.
 | `constant_column` | Every value is the same |
 | `high_missing` | More than 20% of values are missing. This limit is a starting guess |
 | `duplicate_rows` | The file has at least one duplicate row |
+| `renamed_column` | The column name was empty or repeated, so we changed it |
+| `unreadable_values` | Some values do not fit the column type, so they count as missing |
+| `infinite_values` | Some values are infinite, so they count as missing |
 
 ## Changed from the draft in Person B's guide
 
