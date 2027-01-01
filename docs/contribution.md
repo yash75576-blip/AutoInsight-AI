@@ -26,6 +26,22 @@ The three are reported separately, because a method can do well on one and badly
 The 1993 approach relies on a person's judgement, so our version is a set of fixed rules that we
 write ourselves. We call it "based on" that approach, not the approach itself.
 
+### Rules we agreed on 1 January 2027
+
+1. **Same overall false-alarm rate.** A method that runs more tests raises more false alarms. We
+   set each method's cut-off on separate clean data, so that all three report a problem in the
+   same share of clean tables. Only then do we compare them.
+2. **Rules before results.** The steps of the 1993-style method are written down and committed
+   before anyone sees a score.
+3. **More than one right answer.** A dataset can have several causes, and a cause can have several
+   suitable fixes. Both lists are fixed when the dataset is made, not after seeing the results.
+4. **A hidden final test.** Person B keeps the final data, its settings and its random seeds
+   private until the engine is frozen. This repository is public, so they stay out of it. The
+   engine may be tuned on practice data only.
+
+We start with four cases: no problem, a curve, uneven noise, and errors linked over time. Until
+more are added, our claims cover only those four.
+
 ## What we can say
 
 - The first sentence describes what we plan to build. Use the present tense only once it works.
