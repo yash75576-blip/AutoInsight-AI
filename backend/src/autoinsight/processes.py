@@ -29,7 +29,7 @@ def ask_for_full_speed(pid: int) -> None:
     """Ask Windows not to slow down this process. Other systems need no asking.
 
     Windows saves power on programs that you cannot see, and the window of the app is usually
-    behind the browser. On a laptop with fast and slow cores, we would then get only the slow ones.
+    behind the browser. On a laptop with fast and slow cores, we can then get only the slow ones.
     """
     if sys.platform != "win32":
         return

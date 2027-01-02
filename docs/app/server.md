@@ -112,6 +112,7 @@ every request within 0.15 seconds while the worker was busy.
 
 On a Windows laptop (i7-13650HX) the same kind of file took 9, 20 and 90 seconds.
 
-Starting the app took 14 to 33 seconds on that laptop. On Linux, loading the libraries took 16 seconds
-after a break and under 2 seconds right after that, so most of the wait is probably the disk. The
-browser opens only when the server answers.
+Starting the app took 9 seconds on that laptop, now that it
+[asks Windows for full speed](worker.md#full-speed-on-windows). The first start after a break takes longer.
+On Linux, loading the libraries then took 16 seconds, and under 2 seconds right after that, so most of that
+wait is probably the disk. The browser opens only when the server answers.

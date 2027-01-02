@@ -50,6 +50,25 @@ starts the worker first, so both load at the same time. The pages can still be r
 worker. A run that is started in those seconds waits in the queue, and the page says that the part that
 trains models is loading. Only after 90 seconds does it say that something is wrong.
 
+## Full speed on Windows
+
+Windows saves power on programs that you cannot see, and on the programs that they started
+([the rules](https://learn.microsoft.com/en-us/windows/win32/procthread/quality-of-service)). The black
+window of the app is usually behind the browser, so that means us. On a laptop with fast and slow cores, a
+hidden program can get only the slow ones.
+
+So the app asks Windows for full speed, with `ask_for_full_speed` in `processes.py`. It asks once for
+itself, and once for each process that it starts. The parent asks for the child, because the child loads
+its libraries before it runs any of our code.
+
+Measured on 2 January 2027 on a plugged-in Windows laptop (i7-13650HX), with the app started without a
+window. The results were the same, and only the speed changed:
+
+| | Before | With the request |
+|---|---|---|
+| The app is ready after | 37 to 38 seconds | 9 seconds |
+| The fish example is finished after | 80 to 83 seconds | 17 seconds |
+
 ## Two small races
 
 - The user cancels a waiting job at the moment the worker takes it. Both use an `UPDATE` that only
@@ -64,9 +83,11 @@ trains models is loading. Only after 90 seconds does it say that something is wr
 - What happens if the power fails during training?
 - How do you know that nothing keeps running after a cancel?
 - Why is checking whether a lock file exists not a lock?
+- Why would the same training take five times longer when you look at another window?
 
 ## Known limits
 
-- Starting a child process loads scikit-learn again, which takes about 2 seconds for each job.
+- Starting a child process loads scikit-learn again. For each job that takes about 2 seconds on Linux, and
+  took 4 on the laptop above.
 - Nothing limits how long a job may run. The user has to cancel it.
 - A cancelled run starts again from the beginning.
