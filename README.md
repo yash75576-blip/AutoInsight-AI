@@ -32,7 +32,8 @@ with a different problem.
 We tested it once, on 15,200 simulated tables where the right answer is known. A
 teammate made the tables, kept them secret until the engine was locked, and ran
 the test. The rules were [fixed beforehand](docs/study-a-test-spec.md), and every
-method was set to raise a false alarm on about 5% of clean tables.
+method was set to raise a false alarm on about 5% of clean tables. The app runs the
+engine with [that same setting](docs/engine/diagnostics.md#how-strict-the-app-is).
 
 This is how often each method named the right cause:
 
@@ -58,9 +59,6 @@ Where the engine is weak:
   time. Combined tests do about the same.
 - **A sudden step, 900 rows:** in about a quarter of the tables, it also names a
   problem that is not there. That is twice as often as combined tests.
-- **False alarms in the app:** the app is less strict than the test was, because it
-  allows each check its own 5%. Set like that, the engine raises a false alarm on
-  16–18% of the same clean tables. We worked this out after the test.
 - **Real data:** the tables are simulated, with one problem at most. They do not
   show how well it works on real files.
 

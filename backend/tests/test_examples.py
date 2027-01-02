@@ -8,6 +8,7 @@ from autoinsight.engine.runs import RunSettings, load_experiment
 from autoinsight.engine.training import find_leakage_suspects
 from autoinsight.examples.examples import EXAMPLES
 from autoinsight.store.models import Run
+from autoinsight.worker import DIAGNOSIS_ALPHA
 
 
 @pytest.fixture
@@ -27,7 +28,7 @@ def experiment(tmp_path):
 
 def _first_problem(experiment):
     assert find_leakage_suspects(experiment) == []
-    diagnosis = diagnose(experiment)
+    diagnosis = diagnose(experiment, alpha=DIAGNOSIS_ALPHA)
     return next(f for f in diagnosis.findings if f.check == diagnosis.root_cause)
 
 

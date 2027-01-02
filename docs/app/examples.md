@@ -9,7 +9,7 @@ in `backend/src/autoinsight/examples` and `api/examples.py`.
 
 | File | Predicts | What is wrong | What the app says | The fix |
 |---|---|---|---|---|
-| `fish.csv` | Weight | Weight follows a curve | It names the curve first. The errors that are not bell-shaped are only a symptom of it | Squared terms. The alarm goes away, and the error on unseen rows drops by 53% |
+| `fish.csv` | Weight | Weight follows a curve | It names the curve first. Uneven noise is only a symptom of it | A squared term. The alarm goes away, and the error on unseen rows drops by 50% |
 | `hotel-bookings.csv` | Cancelled or not | `reservation_status` gives the answer away | It asks about that column before it trains anything | Leave it out. The best ROC AUC goes from a perfect 1 to an honest 0.90 |
 | `heights.csv` | Height | Line 13 has weight and height swapped | It names line 13. Uneven noise and errors that are not bell-shaped are only symptoms of it | Correct the line. Without it, no row decides the result |
 
@@ -31,6 +31,10 @@ Two things were tried and left out:
 **Fish.** A fish that is twice as long weighs about eight times as much. One fish, on line 42, weighs 0 g.
 That is a mistake in the source, and it was left in. It happens to be among the locked rows, so the
 checks never see it, but a score on the locked rows does.
+
+The uneven noise is a close call. Once the curve is fixed, its p-value is 0.0134 (adjusted for two tests),
+just above the app's limit of 0.012. With the usual 5% for each check, it would be a problem of its own.
+[Why the app is stricter](../engine/diagnostics.md#how-strict-the-app-is) is explained with the engine.
 
 **Hotel bookings.** Two columns give the answer away, and the app asks about only one of them:
 
