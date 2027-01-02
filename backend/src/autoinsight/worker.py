@@ -26,6 +26,11 @@ from autoinsight.store.store import Store, default_root
 
 LOOK_EVERY = 0.5  # seconds between looking for a job, or for a request to cancel
 
+# How strict each check of the diagnosis is. Study A chose this so that all checks together raise a
+# false alarm on about 5% of clean tables. See "How strict the app is" in
+# docs/engine/diagnostics.md.
+DIAGNOSIS_ALPHA = 0.012
+
 CLOSED = "The app was closed before this finished. Nothing is lost, so you can start it again."
 NO_ANSWER = "The work stopped without an answer. The computer may have run out of memory."
 OUR_FAULT = (
@@ -189,6 +194,7 @@ def _child(work: Work, pipe) -> None:
                 work.parquet,
                 settings,
                 work.folder,
+                alpha=DIAGNOSIS_ALPHA,
                 on_progress=lambda done, total: pipe.send(("progress", done, total)),
             )
         else:

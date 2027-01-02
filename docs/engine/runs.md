@@ -44,6 +44,8 @@ loading one, compare its SHA-256 with `test_set.json`, and never accept one from
 - End the process to cancel. `should_stop` is checked only between steps, and one step can take
   minutes on a big table. After ending it, leave the folder or reuse it.
 - Run one job at a time. Nothing here stops two processes from opening the same test set at once.
+- Say [how strict the diagnosis is](diagnostics.md#how-strict-the-app-is), with `alpha`. Without it,
+  `run` uses the engine's own 5% for each check.
 
 ## Questions an interviewer might ask
 

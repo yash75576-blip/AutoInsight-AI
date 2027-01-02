@@ -46,7 +46,8 @@ p-value. Severity asks how much the answer would change.
 **Several tests, one allowance.** Steps 2 and 3 use more than one test, because each misses
 something. RESET misses a U shape in one column, since a straight line through a U is flat. A square
 misses an S shape, so cubes are tried too. More chances to fire would mean more false alarms, so the
-tests share the 5%. If 4 columns are tried one by one, the smallest p-value is also multiplied by 4.
+tests of a check share its allowance. If 4 columns are tried one by one, the smallest p-value is also
+multiplied by 4.
 
 **Far-out values are pulled in for the curve tests.** The cube of a value 4 standard deviations out
 is 64, so one row could decide the test. Values beyond 2 standard deviations are moved back to 2
@@ -75,17 +76,43 @@ The statistics match R on three classic datasets: Breusch-Pagan, Durbin-Watson a
 
 Results from our own trial data are in the pull request. **Do not quote them as the project's
 results.** The same author wrote the engine and the trial data, and adjusted the engine after
-seeing them. The fair test is Person B's separate simulated data (Study A).
+seeing them. The fair test is Person B's separate simulated data, and [its results](../study-a-results.md)
+are the ones to quote.
 
 The curve check was changed after seeing results on Person B's practice data. What changed, and why,
 is in [changes-after-practice.md](changes-after-practice.md).
 
-**Several checks together raise more false alarms.** Each check is wrong about 5% of the time on
-clean data, so at least one of the four p-value checks fires on 18% to 20% of clean tables.
+## How strict the app is
 
-To compare the engine with other methods fairly, use `diagnose(experiment, alpha=...)`. A lower
-`alpha` makes every check stricter. Choose it on separate clean data, so that each method raises
-the same share of false alarms overall. The VIF and Cook's distance limits do not depend on it.
+Each check may be wrong on a small share of clean tables, and `diagnose(experiment, alpha=...)` sets
+that share. Several checks run, so together they are wrong more often. With the usual 5% for each
+check, the engine raises a false alarm on 16% to 18% of Study A's clean tables.
+
+So the app uses 0.012, and raises one on about 4% to 5% of them. Study A chose that setting beforehand,
+on [other clean tables](../study-a-cutoffs.md). It is `DIAGNOSIS_ALPHA` in `worker.py`. `diagnose` still
+uses 5% unless it is told otherwise. The limits for VIF and Cook's distance do not depend on it.
+
+**The published results describe the app**, for tables like the study's. Study A used 0.012 at 900 rows,
+and 0.0125 at 240. So we ran its 240-row tables again with 0.012. The answer changed on 23 of 7,600, and
+no score for the right cause moved by more than half a point.
+
+**Being strict has a price.** We also ran all 15,200 tables with 5% for each check. That was after the
+test, and only to see the difference. The ranges run from the lowest to the highest of the 11 kinds of
+problem:
+
+| | Rows | 5% for each check | The app |
+|---|---|---|---|
+| False alarm on a clean table | 240 | 18.0% | 4.7% |
+| False alarm on a clean table | 900 | 15.7% | 3.7% |
+| Names a wrong problem, alone or beside the right one | 240 | 11.0–24.7% | 2.7–9.7% |
+| Names a wrong problem, alone or beside the right one | 900 | 12.2–40.3% | 3.2–23.7% |
+| Finds nothing, though there is a problem | 240 | 2.0–28.5% | 5.7–42.5% |
+| Finds nothing, though there is a problem | 900 | 0.0–6.0% | 0.0–10.7% |
+| Names the right cause first | 240 | 60.2–97.3% | 51.7–93.8% |
+| Names the right cause first | 900 | 87.7–100.0% | 87.8–100.0% |
+
+On small tables, the app misses 3 to 14 more problems in every 100, depending on the kind. On larger
+ones it misses hardly any more, except noise that is bigger at both ends (10.7% instead of 6.0%).
 
 ## Names used in the results
 
@@ -112,6 +139,7 @@ several planted causes, score `findings` against the whole list and `root_cause`
 - Why does overlap between columns hurt coefficients but often not predictions?
 - Why are influential rows never deleted automatically?
 - Your engine was tuned on your own trial data. Why is that a problem?
+- The app calls a p-value of 0.03 no problem. Why not use 0.05, and what does that cost?
 
 ## Known limits
 

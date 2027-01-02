@@ -1,5 +1,8 @@
 """The whole path through the real routes, with a real worker in another process."""
 
+import json
+from pathlib import Path
+
 import pytest
 from app_helpers import houses, open_app, upload, when_idle
 
@@ -8,6 +11,7 @@ from autoinsight.processes import start_process
 from autoinsight.store.models import Run
 
 REGRESSION = {"target": "price", "task": "regression", "n_folds": 3}
+CUTOFFS = Path(__file__).parents[2] / "docs" / "study-a-cutoffs.json"
 
 
 @pytest.fixture(scope="module")
@@ -102,15 +106,23 @@ def test_an_example_runs_without_a_file(app):
     assert [example["slug"] for example in offered] == ["fish", "hotel", "heights"]
     assert app.post("/api/examples/nothing").status_code == 404
 
-    run = app.post("/api/examples/heights").json()
-    assert run["example"] == offered[2]
+    run = app.post("/api/examples/fish").json()
+    assert run["example"] == offered[0]
     assert run["choices"]["split"] == "random" and run["choices"]["split_column"] is None
     done = when_idle(app, run["id"])
     assert done["state"] == "finished", done["job"]["error"]
     results = app.get(f"/api/runs/{run['id']}/results").json()["results"]
-    assert results["inputs"] == ["sex", "weight"]
-    assert results["diagnosis"]["root_cause"] == "influence"
-    assert app.get(f"/api/datasets/{run['dataset_id']}").json()["example"] == offered[2]
+    assert results["inputs"] == ["Species", "Length1", "Length2", "Length3", "Height", "Width"]
+    assert results["diagnosis"]["root_cause"] == "shape"
+    # If each check were allowed its own 5%, uneven noise would be a problem of its own here.
+    assert [symptom["check"] for symptom in results["diagnosis"]["symptoms"]] == ["spread"]
+    assert app.get(f"/api/datasets/{run['dataset_id']}").json()["example"] == offered[0]
+
+
+def test_the_app_is_as_strict_as_study_a():
+    """The README says that the published results describe the app, so they must match."""
+    sizes = json.loads(CUTOFFS.read_text("utf-8")).values()
+    assert worker.DIAGNOSIS_ALPHA == min(size["cutoffs"]["engine"] for size in sizes)
 
 
 def test_every_question_needs_an_answer(app, dataset):

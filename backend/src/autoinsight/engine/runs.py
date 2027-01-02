@@ -21,7 +21,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from autoinsight.engine.diagnostics import diagnose
+from autoinsight.engine.diagnostics import ALPHA, diagnose
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.loading import _save
 from autoinsight.engine.splits import Split
@@ -76,6 +76,7 @@ def run(
     settings: RunSettings,
     folder: Path | str,
     *,
+    alpha: float = ALPHA,
     on_progress: Callable[[int, int], None] = lambda done, total: None,
     should_stop: Callable[[], bool] = lambda: False,
 ) -> dict:
@@ -83,6 +84,7 @@ def run(
 
     results.json is written last, so a folder without it belongs to a run that did not finish.
     The test set stays locked. `parquet_path` must be the file that `load_csv` saved.
+    `alpha` is how strict the diagnosis is, as in `diagnose`.
     """
     folder = Path(folder)
     if (folder / "results.json").exists():
@@ -97,7 +99,7 @@ def run(
         raise Cancelled
     diagnosis, no_diagnosis = None, None
     try:
-        diagnosis = diagnose(experiment).to_dict()
+        diagnosis = diagnose(experiment, alpha=alpha).to_dict()
     except DatasetError as error:  # the models are still worth showing
         no_diagnosis = {"code": error.code, "message": error.message}
     if should_stop():
