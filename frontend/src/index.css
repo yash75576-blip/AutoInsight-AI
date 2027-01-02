@@ -1,0 +1,53 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/manrope';
+
+@theme {
+  --font-sans: 'Manrope Variable', system-ui, sans-serif;
+  --color-ink: #101418;
+  --color-slate: #56626c;
+  --color-line: #d9dfe3;
+  --color-soft: #f3f5f6;
+  --color-sun: #ffd84a;
+  --color-data: #257de0;
+  --color-bad: #b3261e;
+  --color-warn: #8a5300;
+  --color-good: #1c6b3a;
+}
+
+@layer base {
+  body {
+    @apply bg-white text-ink antialiased;
+  }
+  h1 {
+    @apply text-3xl leading-tight font-bold text-balance sm:text-4xl;
+  }
+  h2 {
+    @apply text-xl font-bold;
+  }
+  h3 {
+    @apply text-base font-bold;
+  }
+  a {
+    @apply underline decoration-1 underline-offset-4 hover:decoration-2;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-data;
+  }
+  select,
+  input[type='radio'],
+  input[type='checkbox'] {
+    accent-color: var(--color-ink);
+  }
+  select {
+    @apply min-h-10 max-w-full rounded border border-slate/50 bg-white px-2;
+  }
+  select:disabled {
+    @apply opacity-50;
+  }
+  th {
+    @apply py-2 pr-6 text-left align-bottom font-semibold;
+  }
+  td {
+    @apply border-t border-line py-2 pr-6 align-top;
+  }
+}

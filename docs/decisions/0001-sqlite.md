@@ -1,6 +1,6 @@
 # 1. Use SQLite as the database
 
-Status: proposed, 1 January 2027
+Status: built, 2 January 2027
 
 ## Decision
 
@@ -17,6 +17,12 @@ Alembic. Large files stay in the `var/` folder, and the database keeps their pat
 SQLite allows [one writer at a time](https://sqlite.org/whentouse.html). The API and the
 worker both write, so we will turn on write-ahead logging, set a busy timeout, and keep
 transactions short. Never hold one open while a model trains.
+
+## As built
+
+Metrics and findings stay in each run's `results.json`, which never changes, and are not copied into
+tables. There is no `projects` table, because the app has one user. The tables are listed in
+[app/server.md](../app/server.md).
 
 ## Change this if
 

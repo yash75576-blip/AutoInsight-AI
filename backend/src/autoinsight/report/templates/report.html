@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report: predicting {{ settings.target }}</title>
+<style>
+  body { margin: 0 auto; max-width: 52rem; padding: 2.5rem 1.25rem 4rem; color: #16202a;
+         background: #fff; font: 16px/1.55 system-ui, "Segoe UI", sans-serif; }
+  h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .25rem; }
+  h2 { font-size: 1.25rem; margin: 2.5rem 0 .5rem; padding-top: 1rem; border-top: 2px solid #16202a; }
+  h3 { font-size: 1.05rem; margin: 1.5rem 0 .25rem; }
+  p { margin: .5rem 0; max-width: 42rem; }
+  .quiet { color: #55636f; }
+  .wide { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; font-size: .925rem; }
+  th, td { text-align: left; padding: .4rem .75rem .4rem 0; border-bottom: 1px solid #d5dce1;
+           vertical-align: top; overflow-wrap: anywhere; }
+  th { font-weight: 600; }
+  .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.best td { font-weight: 600; }
+  .note { border: 1px solid #b9c4cc; padding: .6rem .9rem; margin: 1rem 0; }
+  .tests { min-width: 17rem; }
+  code { font-size: .875em; overflow-wrap: anywhere; }
+  @media print { body { padding: 0; max-width: none; } h2, h3 { break-after: avoid; }
+                 table, .note { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<h1>Predicting {{ settings.target }}</h1>
+<p class="quiet">{{ dataset.filename }}, {{ "{:,}".format(dataset.n_rows) }} rows and
+{{ "{:,}".format(dataset.n_columns) }} columns. Run {{ run.id }}, started {{ run.created_at | date }}.</p>
+
+{% for sentence in summary %}
+<p>{{ sentence }}</p>
+{% endfor %}
+
+<h2>How the models were compared</h2>
+<p>{{ split_text }} {{ "{:,}".format(results.rows.test) }} rows were locked away first, as the test
+set. The other {{ "{:,}".format(results.rows.development) }} were used to train and compare the
+models in {{ settings.n_folds }} rounds. In each round, a model is scored on rows it did not train on.</p>
+{% if settings.group_column %}<p>Groups come from {{ settings.group_column }}.</p>{% endif %}
+{% if settings.time_column %}<p>The order comes from {{ settings.time_column }}.</p>{% endif %}
+{% if results.rows.without_target %}
+<p>{{ "{:,}".format(results.rows.without_target) }} rows have no value for {{ settings.target }}, so they were not used.</p>
+{% endif %}
+{% if results.rows.without_time %}
+<p>{{ "{:,}".format(results.rows.without_time) }} rows have no readable time, so they were not used.</p>
+{% endif %}
+<p>The models learned from: {{ results.inputs | join(", ") }}.</p>
+{% if settings.leave_out %}<p>Left out by choice: {{ settings.leave_out | join(", ") }}.</p>{% endif %}
+
+<div class="wide"><table>
+<thead><tr><th>Model</th>
+{% for metric in metrics %}<th class="n">{{ metric | metric }}</th>{% endfor %}
+<th class="n">{{ results.main_metric | metric }} on rows it trained on</th></tr></thead>
+<tbody>
+{% for row in results.leaderboard %}
+<tr{% if loop.first %} class="best"{% endif %}><td>{{ row.model | model }}</td>
+{% for metric in metrics %}<td class="n">{{ row.average[metric] | number }}{% if row.spread[metric] is not none %} ± {{ row.spread[metric] | number }}{% endif %}</td>{% endfor %}
+<td class="n">{{ row.training_average[results.main_metric] | number }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<p class="quiet">The best model is first, ranked by {{ results.main_metric | metric }}, where
+{{ "lower" if results.lower_is_better else "higher" }} is better. The number after ± is the spread
+over the rounds. If a model does much better on the rows it trained on, it has memorised some of them.</p>
+<p class="quiet">{% for metric in metrics %}{{ metric | metric }}: {{ metric | metric_help }} {% endfor %}</p>
+
+<h2>Score on the test set</h2>
+{% if not openings %}
+<p>The test set has not been opened, so there is no final score yet.</p>
+{% else %}
+{% if openings | length > 1 %}
+<p class="note">The test set was opened {{ openings | length }} times. Looking more than once makes the
+scores less trustworthy, because the better one may be luck.</p>
+{% endif %}
+<div class="wide"><table>
+<thead><tr><th>Model</th><th>Opened</th>{% for metric in metrics %}<th class="n">{{ metric | metric }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for opening in openings %}
+<tr><td>{{ opening.model | model }}</td><td>{{ opening.opened_at | replace("T", " ") | replace("+00:00", " UTC") }}</td>
+{% for metric in metrics %}<td class="n">{{ opening.scores[metric] | number }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% endif %}
+
+<h2>Possible leakage</h2>
+{% if answers or results.leakage_suspects %}
+<p>These columns predict {{ settings.target }} almost perfectly on their own. That is only fine if the
+value is known when a prediction is made.</p>
+<div class="wide"><table>
+<thead><tr><th>Column</th><th>You said</th><th>Used</th></tr></thead>
+<tbody>
+{% for column, known in answers.items() %}
+<tr><td>{{ column }}</td><td>{{ "Known when predicting" if known else "Not known when predicting" }}</td><td>{{ "Yes" if column in results.inputs else "No" }}</td></tr>
+{% endfor %}
+{% for suspect in results.leakage_suspects if suspect.column not in answers %}
+<tr><td>{{ suspect.column }}</td><td>You were not asked</td><td>Yes</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% else %}
+<p>No single column predicts {{ settings.target }} almost perfectly on its own.</p>
+{% endif %}
+
+<h2>Problems found in the data</h2>
+{% if diagnosis is none %}
+<p>{{ results.no_diagnosis.message }}</p>
+{% else %}
+<p class="note">{{ diagnosis.note }}</p>
+{% if not diagnosis.findings %}<p>Nothing needs a fix.</p>{% endif %}
+{% for finding in diagnosis.findings %}
+<h3>{{ finding.check | check }}{% if finding.check == diagnosis.root_cause %} (deal with this first){% endif %}</h3>
+<p>{{ finding.message }}</p>
+<p>Severity: {{ finding.severity }}. {{ finding.severity_measure }}: {{ finding | severity }}.
+{% if finding.affects %}It affects: {{ finding.affects | join(", ") }}.{% endif %}</p>
+{% if finding.provisional %}<p>Treat this with care, because an earlier problem could not be fixed.</p>{% endif %}
+{% if finding.rows %}<p>Lines in your file, usually, with the header as line 1:
+{% for row in finding.rows %}{{ row + 2 }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+<div class="wide"><table>
+<thead><tr><th>What was tried</th><th>Did the problem go away?</th><th class="tests">Tests (p-value)</th></tr></thead>
+<tbody>
+<tr><td>Nothing yet</td><td></td><td>{% for test in finding.tests %}{{ test.name }}: {{ test.p_value | p_value if test.p_value is not none else test.statistic | number }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+{% for remedy in finding.remedies %}
+<tr><td>{{ remedy.description }} {{ remedy.effect }}</td>
+<td>{% if remedy.solved is none %}This test cannot judge it{% elif remedy.solved %}Yes{% else %}No{% endif %}</td>
+<td>{% for test in remedy.retest %}{{ test.name }}: {{ test.p_value | p_value if test.p_value is not none else test.statistic | number }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% endfor %}
+{% if diagnosis.symptoms %}
+<h3>Alarms that were only symptoms</h3>
+{% for symptom in diagnosis.symptoms %}
+<p>{{ symptom.check | check }}: {{ symptom.message }}</p>
+{% endfor %}
+{% endif %}
+{% set skipped = diagnosis.checks | selectattr("skipped") | list %}
+{% if skipped %}
+<h3>Checks that did not run</h3>
+{% for check in skipped %}<p>{{ check.check | check }}: {{ check.skipped }}</p>{% endfor %}
+{% endif %}
+{% endif %}
+
+<h2>How to repeat this</h2>
+<p>The same file, choices and library versions give the same scores.</p>
+<div class="wide"><table><tbody>
+<tr><td>File fingerprint (SHA-256)</td><td><code>{{ results.dataset_sha256 }}</code></td></tr>
+<tr><td>Code version</td><td><code>{{ run.code_version or "not recorded" }}</code></td></tr>
+<tr><td>Seed</td><td>{{ settings.seed }}</td></tr>
+<tr><td>Column types</td><td>{% for name, type in settings.types.items() %}{{ name }}: {{ type }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+<tr><td>Versions</td><td>{% for name, version in results.versions.items() %}{{ name }} {{ version }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+<tr><td>Time taken</td><td>{{ results.seconds }} seconds</td></tr>
+</tbody></table></div>
+</body>
+</html>

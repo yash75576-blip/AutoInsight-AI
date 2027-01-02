@@ -1,6 +1,6 @@
 # 2. Train models in one separate worker process
 
-Status: proposed, 1 January 2027
+Status: built, 2 January 2027
 
 ## Decision
 
@@ -30,6 +30,16 @@ and writes back progress. It runs one job at a time.
 - **Half-written files:** write to a temporary name, then rename when complete.
 - **Windows:** new processes start fresh there, so pass file paths and settings, not open
   connections.
+
+## As built
+
+Two things are simpler than planned. How it works is in [app/worker.md](../app/worker.md).
+
+- **One child process for each job, not for each fit.** The engine's `run` does all the fits, and ending
+  the whole child is just as quick.
+- **No Windows job object.** scikit-learn and LightGBM use threads here, not more processes, so there is
+  only one process to end. If the worker dies, the child notices and ends itself. Tests check both on
+  Linux and Windows. If a later model starts processes of its own, this needs the job object.
 
 ## Change this if
 

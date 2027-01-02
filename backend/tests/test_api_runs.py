@@ -1,0 +1,137 @@
+"""The whole path through the real routes, with a real worker in another process."""
+
+import pytest
+from app_helpers import houses, open_app, upload, when_idle
+
+from autoinsight import worker
+from autoinsight.store.models import Run
+
+REGRESSION = {"target": "price", "task": "regression", "n_folds": 3}
+
+
+@pytest.fixture(scope="module")
+def app(tmp_path_factory):
+    root = tmp_path_factory.mktemp("var")
+    with open_app(root) as client:
+        helper = worker.start_process(worker.main, root)
+        yield client
+        helper.terminate()
+        helper.join()
+
+
+@pytest.fixture(scope="module")
+def dataset(app):
+    return f"/api/datasets/{upload(app, houses()).json()['id']}"
+
+
+@pytest.fixture(scope="module")
+def finished(app, dataset):
+    """A run where the user said they would not know the suspect, so it is left out."""
+    run = app.post(f"{dataset}/runs", json={**REGRESSION, "leave_out": ["costly"]}).json()
+    asked = when_idle(app, run["id"])
+    assert asked["state"] == "questions"
+    assert [suspect["column"] for suspect in asked["suspects"]] == ["tax"]
+    app.post(f"/api/runs/{run['id']}/answers", json={"known": {"tax": False}})
+    done = when_idle(app, run["id"])
+    assert done["state"] == "finished", done["job"]["error"]
+    return run["id"]
+
+
+def test_what_the_user_would_not_know_is_left_out(app, finished):
+    answer = app.get(f"/api/runs/{finished}/results").json()
+    results = answer["results"]
+    assert results["inputs"] == ["area", "city", "zone"]
+    assert results["settings"]["leave_out"] == ["costly", "tax"]
+    assert results["leakage_suspects"] == []
+    assert results["diagnosis"]["root_cause"] == "shape"
+    assert {row["model"] for row in results["leaderboard"]} <= set(answer["names"]["models"])
+    assert {c["check"] for c in results["diagnosis"]["checks"]} == set(answer["names"]["checks"])
+
+
+def test_the_test_set_opens_once_unless_the_user_insists(app, finished):
+    here = f"/api/runs/{finished}"
+    assert app.get(f"{here}/results").json()["test_set"] is None
+    assert app.post(f"{here}/test-set", json={"model": "magic"}).status_code == 404
+
+    app.post(f"{here}/test-set", json={"model": "linear"})
+    assert when_idle(app, finished)["job"]["status"] == "done"
+    refused = app.post(f"{here}/test-set", json={"model": "lightgbm"})
+    assert (refused.status_code, refused.json()["code"]) == (409, "test_set_already_opened")
+    assert len(app.get(f"{here}/results").json()["test_set"]["openings"]) == 1
+
+    app.post(f"{here}/test-set", json={"model": "lightgbm", "again": True})
+    assert when_idle(app, finished)["state"] == "finished"
+    after = app.get(f"{here}/results").json()
+    assert [opening["model"] for opening in after["test_set"]["openings"]] == [
+        "linear",
+        "lightgbm",
+    ]
+    assert "opened 2 times" in after["summary"][-1]
+
+
+def test_the_report_opens_without_the_app(app, finished):
+    report = app.get(f"/api/runs/{finished}/report")
+    assert report.headers["content-type"].startswith("text/html")
+    assert "Curved relationship" in report.text
+    for outside in ("<script", "src=", "href=", "url("):
+        assert outside not in report.text
+    saved = app.get(f"/api/runs/{finished}/report", params={"download": True})
+    assert "attachment" in saved.headers["content-disposition"]
+    assert saved.text == report.text
+
+
+def test_a_run_without_suspects_trains_at_once(app, dataset):
+    wanted = {"target": "costly", "task": "classification", "n_folds": 3}
+    leave_out = ["price", "tax", "area"]
+    run = app.post(f"{dataset}/runs", json={**wanted, "leave_out": leave_out}).json()
+    done = when_idle(app, run["id"])
+    while done["job"]["kind"] == "check":
+        done = when_idle(app, run["id"])
+    assert done["state"] == "finished", done["job"]["error"]
+    answer = app.get(f"/api/runs/{run['id']}/results").json()
+    assert answer["results"]["no_diagnosis"]["code"] == "not_regression"
+    report = app.get(f"/api/runs/{run['id']}/report").text
+    assert answer["results"]["no_diagnosis"]["message"] in report
+
+
+def test_every_question_needs_an_answer(app, dataset):
+    run = app.post(f"{dataset}/runs", json=REGRESSION).json()
+    here = f"/api/runs/{run['id']}"
+    when_idle(app, run["id"])
+    assert app.post(f"{here}/answers", json={"known": {}}).status_code == 422
+    assert app.get(f"{here}/results").json()["code"] == "not_finished"
+    assert app.post(f"{here}/test-set", json={"model": "linear"}).status_code == 409
+
+
+def test_a_problem_with_the_data_is_shown(app):
+    small = upload(app, b"a,b\n" + b"".join(b"%d.5,%d.25\n" % (n, n * n) for n in range(6))).json()
+    wanted = {"target": "b", "task": "regression"}
+    run = app.post(f"/api/datasets/{small['id']}/runs", json=wanted).json()
+    stopped = when_idle(app, run["id"])
+    assert stopped["state"] == "stopped"
+    assert stopped["job"]["error"]["code"] == "too_few_rows"
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"target": "nothing"}, "unknown_column"),
+        ({"leave_out": ["nothing"]}, "unknown_column"),
+        ({"target": "city"}, "target_is_not_a_number"),
+        ({"split": "group"}, "no_split_column"),
+        ({"split": "time", "split_column": "price"}, "split_by_target"),
+    ],
+)
+def test_choices_that_cannot_work_are_refused(app, dataset, change, code):
+    answer = app.post(f"{dataset}/runs", json=REGRESSION | change)
+    assert (answer.status_code, answer.json()["code"]) == (422, code)
+
+
+@pytest.mark.parametrize(("split", "column"), [("group", "area"), ("time", "zone")])
+def test_groups_and_times_reach_the_engine(app, dataset, split, column):
+    wanted = {**REGRESSION, "leave_out": ["tax", "costly"], "split": split, "split_column": column}
+    run = app.post(f"{dataset}/runs", json=wanted).json()
+    app.post(f"/api/runs/{run['id']}/cancel")
+    with app.app.state.store.session() as db:
+        settings = db.get(Run, run["id"]).settings
+    assert settings[f"{split}_column"] == column

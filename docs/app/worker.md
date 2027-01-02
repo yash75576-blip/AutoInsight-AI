@@ -1,0 +1,65 @@
+# How the worker works
+
+The code is in `backend/src/autoinsight/worker.py`. The reasons for having it are in
+[decision 2](../decisions/0002-one-worker-process.md).
+
+## The loop
+
+Twice a second, the worker looks in the `jobs` table for the oldest job with the status `queued`. It
+marks the job as `running`, does it, and writes down how it ended.
+
+It does not do the work itself. It starts a **child process** for each job, and the two talk through a
+pipe:
+
+```
+browser -> server -> jobs table -> worker -> child process
+                         ^           |  ^         |
+                         +-----------+  +- pipe -+
+```
+
+The child knows only file names and settings. It sends three kinds of message: `progress`, `failed`
+and `done`. Only the worker writes to the database.
+
+## Stopping at any moment
+
+**Cancel.** Code inside a random forest cannot look at a flag, and on a large file one forest takes half a minute. So
+the worker ends the child process from outside. Each second it asks the database whether the user
+wants to stop. A test checks that this takes under 5 seconds while a forest is training.
+
+Ending a process can leave a half-written file. It does no harm here, because every file is written
+under a temporary name and renamed at the end, and `results.json` comes last.
+
+**A crash of the child**, for example when memory runs out. The pipe closes, the worker notices, and
+the job is marked as failed with a message. The worker carries on.
+
+**A crash of the worker.** Nobody would be left to end the child. So each child has a small thread that
+waits for its parent to disappear, and then ends the child too. A test kills the worker and checks
+that nothing is still running.
+
+When the next worker starts, it marks any job that is still `running` as failed, and the user can press
+Try again. This is safe only because there can never be two workers.
+
+**Never two workers.** The worker first takes a lock on `var/worker.lock` and keeps it. The operating
+system holds the lock, so it disappears with the process, even after a crash. Checking whether a file
+exists would not work, because a crash leaves the file behind.
+
+## Two small races
+
+- The user cancels a waiting job at the moment the worker takes it. Both use an `UPDATE` that only
+  matches while the status is still `queued`. SQLite lets one of them go first, and the other then
+  changes nothing.
+- The user cancels just as training finishes. If `results.json` exists, the run is finished, whatever
+  the job says.
+
+## Questions an interviewer might ask
+
+- Why a process for each job, and not a thread?
+- What happens if the power fails during training?
+- How do you know that nothing keeps running after a cancel?
+- Why is checking whether a lock file exists not a lock?
+
+## Known limits
+
+- Starting a child process loads scikit-learn again, which takes about 2 seconds for each job.
+- Nothing limits how long a job may run. The user has to cancel it.
+- A cancelled run starts again from the beginning.

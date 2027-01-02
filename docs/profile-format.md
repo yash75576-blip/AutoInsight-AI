@@ -1,6 +1,7 @@
 # Profile format
 
-Status: draft for both of us to agree.
+Status: in use. The app adds one key to each column, `guessed_type`, which is our first guess. `type`
+is the user's choice once they change it.
 
 [profile-example.json](profile-example.json) shows what the engine returns after reading a
 file. The values are made up, so label them as example data on any screen that shows them.
