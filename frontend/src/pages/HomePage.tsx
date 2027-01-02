@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { api, upload, type Run } from '../api.ts'
-import { Loading, Problem, Section } from '../components/basics.tsx'
+import { api, upload, type DatasetSummary, type Run } from '../api.ts'
+import { Button, Loading, Problem, Section } from '../components/basics.tsx'
+import DeleteButton from '../components/DeleteButton.tsx'
 import { plural, when } from '../format.ts'
 
 const MAX_MB = 50
@@ -29,28 +30,93 @@ export default function HomePage() {
           {!datasets.data && <Loading error={datasets.error} />}
           <ul>
             {datasets.data?.map((dataset) => (
-              <li key={dataset.id} className="border-b border-line py-4">
-                <Link to={`/datasets/${dataset.id}`} className="font-semibold">
-                  {dataset.filename}
-                </Link>
-                <span className="ml-3 text-sm text-slate">
-                  {plural(dataset.n_rows, 'row')}, {plural(dataset.n_columns, 'column')}, uploaded{' '}
-                  {when(dataset.uploaded_at)}
-                </span>
-                {dataset.runs.map((run) => (
-                  <p key={run.id} className="mt-1 text-sm">
-                    <Link to={`/runs/${run.id}`}>Predicting {run.target}</Link>
-                    <span className="ml-3 text-slate">
-                      {STATES[run.state]}, started {when(run.created_at)}
-                    </span>
-                  </p>
-                ))}
-              </li>
+              <FileAndRuns key={dataset.id} dataset={dataset} />
             ))}
           </ul>
         </Section>
       )}
+      <Examples />
     </>
+  )
+}
+
+function FileAndRuns({ dataset }: { dataset: DatasetSummary }) {
+  const { id, filename, runs } = dataset
+  return (
+    <li className="border-b border-line py-4">
+      <div className="flex items-baseline justify-between gap-6">
+        <p className="min-w-0 break-words">
+          <Link to={`/datasets/${id}`} className="mr-3 font-semibold">
+            {filename}
+          </Link>
+          <span className="text-sm text-slate">
+            {plural(dataset.n_rows, 'row')}, {plural(dataset.n_columns, 'column')}, added{' '}
+            {when(dataset.uploaded_at)}
+          </span>
+        </p>
+        <DeleteButton what={filename} action={() => api.deleteDataset(id)}>
+          The app's copy of the file is deleted
+          {runs.length > 0 && `, and ${plural(runs.length, 'run')} with it`}.
+        </DeleteButton>
+      </div>
+      {runs.map((run) => (
+        <div key={run.id} className="flex items-baseline justify-between gap-6 text-sm">
+          <p className="min-w-0 break-words">
+            <Link to={`/runs/${run.id}`} className="mr-3">
+              Predicting {run.target}
+            </Link>
+            <span className="text-slate">
+              {STATES[run.state]}, started {when(run.created_at)}
+            </span>
+          </p>
+          <DeleteButton
+            what={`the run that predicts ${run.target}`}
+            action={() => api.deleteRun(run.id)}
+          >
+            It was started {when(run.created_at)}. Its scores, findings and report are deleted, and{' '}
+            {filename} stays.
+          </DeleteButton>
+        </div>
+      ))}
+    </li>
+  )
+}
+
+/** Each of these starts a real run. Nothing that the app then says is prepared. */
+function Examples() {
+  const navigate = useNavigate()
+  const { data, error } = useQuery({ queryKey: ['examples'], queryFn: api.examples })
+  const start = useMutation({
+    mutationFn: api.tryExample,
+    onSuccess: (run) => navigate(`/runs/${run.id}`),
+  })
+  return (
+    <Section title="No file at hand? Try an example">
+      <p className="mt-1 max-w-2xl text-slate">
+        Real public data, each with a different problem for the app to find.
+      </p>
+      <Problem error={error ?? start.error} />
+      <ul className="mt-5 grid gap-4 md:grid-cols-3">
+        {data?.map(({ slug, title, about, problem }) => (
+          <li key={slug} className="flex flex-col items-start rounded-lg bg-soft p-5">
+            <h3 id={slug}>{title}</h3>
+            <p className="mt-2 text-sm text-slate">{about}</p>
+            <p className="mt-3 mb-5 text-sm">
+              <strong>The problem:</strong> {problem}
+            </p>
+            <div className="mt-auto">
+              <Button
+                aria-describedby={slug}
+                disabled={start.isPending}
+                onClick={() => start.mutate(slug)}
+              >
+                {start.isPending && start.variables === slug ? 'Starting' : 'Try this example'}
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 

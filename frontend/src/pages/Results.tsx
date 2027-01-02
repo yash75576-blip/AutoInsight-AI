@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api, isActive, type Results as ResultsData, type Run } from '../api.ts'
 import { Button, Loading, Problem, Section, Wide } from '../components/basics.tsx'
 import Findings from '../components/Findings.tsx'
@@ -33,6 +34,7 @@ export default function Results({ run }: { run: Run }) {
           Open the report
         </a>
         <a href={`/api/runs/${id}/report?download=true`}>Save the report as a file</a>
+        <Link to={`/datasets/${run.dataset_id}/setup?from=${id}`}>Make other choices</Link>
       </p>
 
       <Leaderboard data={data} />
@@ -52,7 +54,7 @@ export default function Results({ run }: { run: Run }) {
           <dd className="break-words">{results.inputs.join(', ')}</dd>
           {results.settings.leave_out.length > 0 && (
             <>
-              <dt>Left out by you</dt>
+              <dt>Left out by choice</dt>
               <dd className="break-words">{results.settings.leave_out.join(', ')}</dd>
             </>
           )}

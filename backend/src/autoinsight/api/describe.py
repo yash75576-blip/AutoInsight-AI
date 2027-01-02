@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from autoinsight import names
 from autoinsight.engine.training import default_models
+from autoinsight.examples.examples import recognise
 from autoinsight.store.models import Job, Run
 from autoinsight.store.store import Store
 
@@ -26,6 +27,8 @@ def describe_run(store: Store, db: Session, run: Run) -> dict:
         "task": run.settings["task"],
         "state": run_state(store, run),
         "suspects": run.suspects,
+        "choices": _choices(run.settings),
+        "example": recognise(run.dataset.sha256),
         "created_at": run.created_at,
         "worker": store.worker_is_alive(db),
         "job": {
@@ -58,6 +61,19 @@ def run_state(store: Store, run: Run) -> str:
     if job.status in ACTIVE:
         return "working"
     return "questions" if job.kind == "check" and job.status == "done" else "stopped"
+
+
+def _choices(settings: dict) -> dict:
+    """What the user chose, in the shape of NewRun, so that the setup page can start from it."""
+    group, time_order = settings["group_column"], settings["time_column"]
+    return {
+        "target": settings["target"],
+        "task": settings["task"],
+        "split": "group" if group else "time" if time_order else "random",
+        "split_column": group or time_order,
+        "leave_out": settings["leave_out"],
+        "n_folds": settings["n_folds"],
+    }
 
 
 def _stage(job: Job, task: str) -> str:

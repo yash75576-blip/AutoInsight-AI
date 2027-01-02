@@ -1,4 +1,4 @@
-"""Start a run, follow it, answer its questions, and read its results."""
+"""Start a run, follow it, answer its questions, read its results, and delete it."""
 
 import time
 from dataclasses import asdict
@@ -11,7 +11,13 @@ from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from autoinsight import names
-from autoinsight.api.datasets import AppStore, column_types, find_dataset
+from autoinsight.api.datasets import (
+    AppStore,
+    column_types,
+    find_dataset,
+    refuse_if_working,
+    remove_folders,
+)
 from autoinsight.api.describe import ACTIVE, describe_run, read_result, run_state
 from autoinsight.api.errors import Problem, not_found
 from autoinsight.engine.runs import RunSettings
@@ -69,6 +75,16 @@ def start(dataset_id: int, wanted: NewRun, store: AppStore) -> dict:
 def get_run(run_id: int, store: AppStore) -> dict:
     with store.session() as db:
         return describe_run(store, db, _find(db, run_id))
+
+
+@router.delete("/runs/{run_id}", status_code=204)
+def delete_run(run_id: int, store: AppStore) -> None:
+    """Delete a run with its results. The file it used stays."""
+    with store.writing() as db:
+        run = _find(db, run_id)
+        refuse_if_working([run])
+        db.delete(run)
+    remove_folders([store.run_folder(run)])
 
 
 @router.post("/runs/{run_id}/answers")
@@ -159,7 +175,7 @@ def get_results(run_id: int, store: AppStore) -> dict:
         results = _finished_results(store, run)
         test_set = read_result(store, run, "test_set.json")
     return {
-        "summary": summarize(results, test_set),
+        "summary": summarize(results, test_set, run.answers),
         "results": results,
         "test_set": test_set,
         "names": names.for_screens(),

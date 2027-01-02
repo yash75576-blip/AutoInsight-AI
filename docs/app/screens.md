@@ -6,9 +6,9 @@ The code is in `frontend/src`. It is React with TypeScript, and Tailwind for the
 |---|---|
 | `api.ts` | Every request to the server, and the type of every answer |
 | `App.tsx` | Which page belongs to which address |
-| `pages/HomePage.tsx` | Upload, and the list of files and runs |
+| `pages/HomePage.tsx` | Upload, the list of files and runs, and the [examples](examples.md) |
 | `pages/DatasetPage.tsx` | Warnings, column types and the first rows |
-| `pages/SetupPage.tsx` | Target, task, split, and columns to leave out |
+| `pages/SetupPage.tsx` | Target, task, split, and columns to leave out. Can start from an earlier run |
 | `pages/RunPage.tsx` | Progress, the leakage questions, and what to do after a stop |
 | `pages/Results.tsx` | Leaderboard, the locked rows, findings |
 | `components/` | The pieces that pages share |
@@ -26,6 +26,10 @@ every part of the page that uses it redraws.
 **Progress is polling.** While a job is active, the page asks again every 0.7 seconds, and then stops.
 A push connection would save a few requests and add a second way for things to break.
 
+**An earlier run fills in the setup page.** "Make other choices" opens it with the number of the run, as
+in `/datasets/1/setup?from=7`. The page asks the server for run 7 and starts with its choices. Columns that
+were left out because of a leakage question are then left out too. If run 7 is gone, the page is empty.
+
 **Names come from the server.** `backend/src/autoinsight/names.py` holds the plain name of every model,
 metric and check, and `summary.py` writes the sentences at the top. The report uses the same two
 files, so the screen and the report cannot say different things.
@@ -41,11 +45,13 @@ files, so the screen and the report cannot say different things.
   both the screen and the report then say how often they were opened.
 - Findings always carry the note that they describe a linear regression, not the best model.
 - A fix that the test cannot judge says so. It is not shown as a failure.
+- An example says what is known about its data, so the user can see whether the app is right.
+- Deleting asks first, and says what goes and what stays.
 
 ## Tests
 
 `e2e/full-path.spec.ts` starts the real app and clicks through it in a browser: one file from upload to
-report, one bad file, and one cancelled run.
+report, one bad file, one cancelled run, and one example that is deleted again.
 
 ## Questions an interviewer might ask
 

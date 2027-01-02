@@ -9,6 +9,12 @@ import time
 from sqlalchemy import JSON, ForeignKey
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
+# Without this, SQLite gives the number of the newest row away again once that row is deleted. A
+# saved report, a bookmark or a folder of results could then belong to two different runs.
+NEVER_REUSE_NUMBERS = {"sqlite_autoincrement": True}
+
+DELETE_TOGETHER = "all, delete-orphan"  # a file takes its runs with it, and a run takes its jobs
+
 
 class Base(DeclarativeBase):
     type_annotation_map = {dict: JSON, list: JSON}
@@ -18,6 +24,7 @@ class Dataset(Base):
     """One upload. Uploading the same file twice gives two rows that share one folder."""
 
     __tablename__ = "datasets"
+    __table_args__ = NEVER_REUSE_NUMBERS
 
     id: Mapped[int] = mapped_column(primary_key=True)
     filename: Mapped[str]
@@ -30,13 +37,16 @@ class Dataset(Base):
     guesses: Mapped[dict] = mapped_column(deferred=True)  # column -> the type we guessed, and why
     uploaded_at: Mapped[float] = mapped_column(default=time.time)
 
-    runs: Mapped[list["Run"]] = relationship(back_populates="dataset", order_by="Run.id.desc()")
+    runs: Mapped[list["Run"]] = relationship(
+        back_populates="dataset", order_by="Run.id.desc()", cascade=DELETE_TOGETHER
+    )
 
 
 class Run(Base):
     """One question about one dataset: this target, with these choices."""
 
     __tablename__ = "runs"
+    __table_args__ = NEVER_REUSE_NUMBERS
 
     id: Mapped[int] = mapped_column(primary_key=True)
     dataset_id: Mapped[int] = mapped_column(ForeignKey("datasets.id"), index=True)
@@ -47,7 +57,9 @@ class Run(Base):
     created_at: Mapped[float] = mapped_column(default=time.time)
 
     dataset: Mapped[Dataset] = relationship(back_populates="runs")
-    jobs: Mapped[list["Job"]] = relationship(back_populates="run", order_by="Job.id")
+    jobs: Mapped[list["Job"]] = relationship(
+        back_populates="run", order_by="Job.id", cascade=DELETE_TOGETHER
+    )
 
 
 class Job(Base):

@@ -25,6 +25,9 @@ diagnosis is right has not been measured yet. That is
 
 Your file never leaves your computer.
 
+No file at hand? The home page has [three examples](docs/app/examples.md), each
+with a different problem.
+
 ## Start it
 
 You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv) and
@@ -78,7 +81,7 @@ GitHub runs all of these on every pull request.
 ## How it works
 
 - The app: [server and storage](docs/app/server.md), [worker](docs/app/worker.md),
-  [screens](docs/app/screens.md)
+  [screens](docs/app/screens.md), [examples](docs/app/examples.md)
 - The engine: [data](docs/engine/data.md), [training](docs/engine/training.md),
   [diagnostics](docs/engine/diagnostics.md), [saved runs](docs/engine/runs.md)
 - [Why it is built this way](docs/decisions)

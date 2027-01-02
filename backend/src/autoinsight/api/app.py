@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from autoinsight.api import datasets, runs
+from autoinsight.api import datasets, examples, runs
 from autoinsight.api.errors import Problem, not_found
 from autoinsight.engine.errors import DatasetError
 from autoinsight.store.store import Store, default_root
@@ -61,6 +61,7 @@ def create_app(root: Path | str | None = None, pages: Path = PAGES) -> FastAPI:
 
     app.include_router(datasets.router, prefix="/api")
     app.include_router(runs.router, prefix="/api")
+    app.include_router(examples.router, prefix="/api")
 
     if (pages / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=pages / "assets"))

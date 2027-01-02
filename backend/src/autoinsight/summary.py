@@ -7,8 +7,13 @@ best model won.
 from autoinsight import names
 
 
-def summarize(results: dict, test_set: dict | None) -> list[str]:
-    said = [_about_models(results), _about_problems(results)]
+def summarize(results: dict, test_set: dict | None, answers: dict | None = None) -> list[str]:
+    """`answers` says, for each leakage suspect, whether the user would know it in advance."""
+    said = [_about_models(results)]
+    left_out = [name for name, known in (answers or {}).items() if not known]
+    if left_out:
+        said.append(_about_leakage(results["settings"]["target"], left_out))
+    said.append(_about_problems(results))
     if test_set:
         said.append(_about_test_set(results, test_set))
     return said
@@ -40,6 +45,19 @@ def _about_models(results: dict) -> str:
             f"{len(best['folds'])} rounds."
         )
     return text
+
+
+def _about_leakage(target: str, left_out: list[str]) -> str:
+    *most, last = left_out
+    if not most:
+        return (
+            f"{last} was left out. It predicts {target} almost perfectly on its own, but you said "
+            f"you would not know it when you make a prediction."
+        )
+    return (
+        f"{', '.join(most)} and {last} were left out. Each of them predicts {target} almost "
+        f"perfectly on its own, but you said you would not know them when you make a prediction."
+    )
 
 
 def _about_problems(results: dict) -> str:
