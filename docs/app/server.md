@@ -91,3 +91,9 @@ the page shows it as it is.
 200,000 rows and 24 columns (48 MB), measured once on a 4-core Linux machine on 2 January 2027: 10 seconds to
 upload and describe, 16 to check for leakage, and 211 to train and diagnose. The server answered
 every request within 0.15 seconds while the worker was busy.
+
+On a Windows laptop (i7-13650HX) the same kind of file took 9, 20 and 90 seconds.
+
+Starting the app took 14 to 33 seconds on that laptop. On Linux, loading the libraries took 16 seconds
+after a break and under 2 seconds right after that, so most of the wait is probably the disk. The
+browser opens only when the server answers.
