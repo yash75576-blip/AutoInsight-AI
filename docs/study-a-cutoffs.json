@@ -1,0 +1,66 @@
+{
+ "240": {
+  "columns": [
+   "x1",
+   "x2",
+   "x3",
+   "x4",
+   "x5",
+   "y"
+  ],
+  "tables": 2000,
+  "aimed_for": 0.05,
+  "shared_rate": 0.05,
+  "hetero_tests_rate": 0.05,
+  "cutoffs": {
+   "engine": 0.0125,
+   "separate_tests": 0.0115,
+   "combined_tests": 0.0085,
+   "hetero_tests": 0.03
+  },
+  "alarm_rates": {
+   "engine": 0.0495,
+   "separate_tests": 0.0475,
+   "combined_tests": 0.05,
+   "hetero_tests": 0.05
+  },
+  "failed_tables": {
+   "engine": 0,
+   "separate_tests": 0,
+   "combined_tests": 0,
+   "hetero_tests": 0
+  }
+ },
+ "900": {
+  "columns": [
+   "x1",
+   "x2",
+   "x3",
+   "x4",
+   "x5",
+   "y"
+  ],
+  "tables": 2000,
+  "aimed_for": 0.05,
+  "shared_rate": 0.05,
+  "hetero_tests_rate": 0.05,
+  "cutoffs": {
+   "engine": 0.012,
+   "separate_tests": 0.01,
+   "combined_tests": 0.0115,
+   "hetero_tests": 0.0225
+  },
+  "alarm_rates": {
+   "engine": 0.0495,
+   "separate_tests": 0.048,
+   "combined_tests": 0.0485,
+   "hetero_tests": 0.05
+  },
+  "failed_tables": {
+   "engine": 0,
+   "separate_tests": 0,
+   "combined_tests": 0,
+   "hetero_tests": 0
+  }
+ }
+}
