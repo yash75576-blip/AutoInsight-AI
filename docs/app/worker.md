@@ -22,7 +22,7 @@ and `done`. Only the worker writes to the database.
 
 ## Stopping at any moment
 
-**Cancel.** Code inside a random forest cannot look at a flag, and one forest can take 20 seconds. So
+**Cancel.** Code inside a random forest cannot look at a flag, and on a large file one forest takes half a minute. So
 the worker ends the child process from outside. Each second it asks the database whether the user
 wants to stop. A test checks that this takes under 5 seconds while a forest is training.
 

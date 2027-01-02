@@ -45,7 +45,8 @@ def _about_models(results: dict) -> str:
 def _about_problems(results: dict) -> str:
     diagnosis = results["diagnosis"]
     if diagnosis is None:
-        return results["no_diagnosis"]["message"]
+        why = results["no_diagnosis"]["message"]
+        return f"The data was not checked for statistical problems. {why}"
     if not diagnosis["findings"]:
         return "The checks for statistical problems found nothing that needs a fix."
     cause = next(f for f in diagnosis["findings"] if f["check"] == diagnosis["root_cause"])

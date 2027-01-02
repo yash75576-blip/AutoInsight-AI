@@ -84,4 +84,10 @@ the page shows it as it is.
 - Nothing can be deleted from the screens yet. To start fresh, close the app and delete `var/`.
 - The server reads an upload itself. Two large uploads at once would use about 4 GB of memory.
 - Leakage is checked twice, once before the question and again inside the training run, because the
-  engine's `run` always records it. On the largest file that adds about half a minute.
+  engine's `run` always records it. On the largest file that adds 16 seconds.
+
+## How long the largest file takes
+
+200,000 rows and 24 columns (48 MB), measured once on a 4-core Linux machine on 2 January 2027: 10 seconds to
+upload and describe, 16 to check for leakage, and 211 to train and diagnose. The server answered
+every request within 0.15 seconds while the worker was busy.

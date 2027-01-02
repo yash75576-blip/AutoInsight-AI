@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { api, isActive, type Run } from '../api.ts'
 import { Button, Loading, Problem } from '../components/basics.tsx'
 import { duration, plural } from '../format.ts'
@@ -142,17 +142,25 @@ function Questions({ run }: { run: Run }) {
   )
 }
 
+// These can work the next time. Any other error comes from the data or the choices.
+const WORTH_RETRYING = ['interrupted', 'stopped', 'unexpected']
+
 function Stopped({ run }: { run: Run }) {
+  const navigate = useNavigate()
   const retry = useRunAction(run, api.retry)
   const { error } = run.job
   return (
     <div className="mt-6 max-w-2xl">
       {error ? <Problem error={new Error(error.message)} /> : <p>You cancelled this run.</p>}
-      <div className="mt-6 flex flex-wrap items-center gap-5">
-        <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
-          Try again
+      <div className="mt-6 flex flex-wrap gap-3">
+        {(!error || WORTH_RETRYING.includes(error.code)) && (
+          <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
+            Try again
+          </Button>
+        )}
+        <Button quiet onClick={() => navigate(`/datasets/${run.dataset_id}/setup`)}>
+          Make other choices
         </Button>
-        <Link to={`/datasets/${run.dataset_id}/setup`}>Change the choices</Link>
       </div>
       <Problem error={retry.error} />
     </div>

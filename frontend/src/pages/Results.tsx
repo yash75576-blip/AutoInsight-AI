@@ -205,7 +205,7 @@ function TestSet({ run, data: { results, test_set, names } }: { run: Run; data: 
         >
           {openings.length > 0 ? 'Open again anyway' : 'Open the locked rows'}
         </Button>
-        {busy && <span role="status">{run.job.step}…</span>}
+        {busy && run.job.kind === 'open_test' && <span role="status">{run.job.step}…</span>}
       </div>
       <Problem error={open.error ?? (failed && new Error(failed.message))} />
     </Section>

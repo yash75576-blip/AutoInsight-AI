@@ -76,6 +76,10 @@ def test_the_summary_admits_when_nothing_beats_the_baseline():
     board.sort(key=lambda row: row["model"] != "baseline")
     results["diagnosis"]["findings"] = []
     said = summarize(results, None)
+    results |= {"diagnosis": None, "no_diagnosis": {"code": "x", "message": "Too few rows."}}
+    assert summarize(results, None)[1].endswith(
+        "not checked for statistical problems. Too few rows."
+    )
     assert said[0].startswith("No model did better than the baseline")
     assert "found nothing that needs a fix" in said[1]
 
