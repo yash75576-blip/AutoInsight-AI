@@ -1,0 +1,54 @@
+{
+ "status": "APPROVED",
+ "development_rows": [
+  240,
+  900
+ ],
+ "calibration_clean_per_size": 2000,
+ "final_clean_per_size": 1000,
+ "tables_per_problem_setting": 200,
+ "yes_share": 0.4,
+ "coefficient_range": [
+  0.3,
+  1.0
+ ],
+ "shape": {
+  "forms": [
+   "u_shape",
+   "late_bend",
+   "step",
+   "wave",
+   "product",
+   "group_slope"
+  ],
+  "strengths": [
+   0.3,
+   0.6,
+   1.0
+  ]
+ },
+ "spread": {
+  "forms": [
+   "gradual",
+   "both_ends",
+   "yes_no_groups"
+  ],
+  "strengths": [
+   1.5,
+   2.0,
+   3.0
+  ]
+ },
+ "time": {
+  "forms": [
+   "carry_over",
+   "one_step"
+  ],
+  "strengths": [
+   0.2,
+   0.3,
+   0.45
+  ]
+ },
+ "secret": "adec0885dbefad48e83477f650916393e5d1053c2c11dff51c84fa3b41c42b9f"
+}
