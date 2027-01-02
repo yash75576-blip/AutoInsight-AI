@@ -4,13 +4,14 @@ uv run python -m autoinsight
 """
 
 import argparse
+import os
 import signal
 import socket
 import threading
 import time
 import webbrowser
 
-from autoinsight.processes import run_worker, start_process
+from autoinsight.processes import ask_for_full_speed, run_worker, start_process
 
 
 def main() -> None:
@@ -20,6 +21,7 @@ def main() -> None:
     chosen = options.parse_args()
 
     print("Starting AutoInsight AI. This can take half a minute.", flush=True)
+    ask_for_full_speed(os.getpid())
     # Loading the scientific libraries is the slow part, and the worker and the server both need
     # them. So start the worker first, and load them here at the same time. They are not at the top
     # of this file, so that the message above is on the screen while the user waits.
