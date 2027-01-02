@@ -15,6 +15,7 @@ from autoinsight.engine.types import TypeGuess, convert, infer_types
 
 HIGH_MISSING_PERCENT = 20
 TOP_VALUES = 10
+MAX_CODES = 10  # whole numbers 1, 2, 3... up to this many may stand for groups
 
 
 def profile(
@@ -100,6 +101,9 @@ def _profile_column(text: pd.Series, guess: TypeGuess) -> tuple[dict, list[dict]
             )
         )
 
+    if guess.type == "number" and (question := _maybe_labels(name, present)):
+        warnings.append(_warning("possible_code", name, question))
+
     column = {
         "name": name,
         "type": guess.type,
@@ -112,6 +116,31 @@ def _profile_column(text: pd.Series, guess: TypeGuess) -> tuple[dict, list[dict]
         "top_values": _top_values(present) if guess.type in ("category", "boolean") else None,
     }
     return column, warnings
+
+
+def _maybe_labels(name: str, numbers: pd.Series) -> str | None:
+    """Ask about whole numbers that may be names for groups or people, such as race 1, 2 or 3.
+
+    Only the user knows what a number means, so this never changes the type.
+    """
+    if not (numbers % 1 == 0).all():
+        return None
+    unique = numbers.nunique()
+    if 2 <= unique <= MAX_CODES and numbers.min() == 1 and numbers.max() == unique:
+        return (
+            f"{name} only holds the whole numbers 1 to {unique}. If they stand for groups, "
+            "change the type to category. If they are amounts, keep it."
+        )
+    # An ID that covers several rows usually keeps those rows together. Years do too.
+    blocks = int((numbers.diff() != 0).sum())
+    several_rows = len(numbers) >= 1.5 * unique
+    if unique > MAX_CODES and blocks == unique and several_rows:
+        if not numbers.between(1800, 2100).all():
+            return (
+                f"Rows with the same {name} sit together, as they do for an ID. If it names a "
+                "person or thing, change the type to identifier. If it is an amount, keep it."
+            )
+    return None
 
 
 def _number_stats(numbers: pd.Series) -> dict:

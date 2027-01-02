@@ -45,6 +45,7 @@ The first rule that fits wins, so the order matters:
 | 10 | text | Anything else |
 
 The limits (95%, 50, 20, half) are judgement calls, not results from a paper.
+On 60 public files, [94.7% of the guesses were right](column-types.md).
 
 **Dates:** `03/04/2025` could be 3 April or 4 March. We try each format on the whole column,
 because one value such as `25/04/2025` settles the order. If both orders still fit, we read the
@@ -54,6 +55,9 @@ day first and say so in the reason.
 
 It returns the agreed profile JSON. Values that do not fit the type, and infinite values, count
 as missing, and a warning says how many. A statistic that cannot be calculated is `null`.
+
+**It asks about numbers that may be labels**, such as race 1, 2 or 3, or a patient number that fills
+several rows. Only the user knows what a number means, so the engine asks and changes nothing.
 
 It never looks at the target, so it is safe to run on all rows before the split.
 

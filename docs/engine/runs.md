@@ -54,8 +54,10 @@ loading one, compare its SHA-256 with `test_set.json`, and never accept one from
 ## Known limits
 
 - On a file of the largest size, 200,000 rows and 24 columns, a run takes about 4 minutes on a 4-core
-  Linux machine and uses about 2 GB of memory. The plan allows 5 minutes. More columns or a slower
-  laptop could pass that.
+  Linux machine and uses about 2 GB of memory. The plan allows 5 minutes. On
+  a Windows laptop (i7-13650HX), one run took 4 min 14 s. More columns could pass the limit.
+- Progress counts model fits only. On a file that size it stands still for about 30 seconds at the
+  start, while leakage is checked, and again at the end, during the diagnosis.
 - Predictions for each row are not saved, so a chart of predicted against real values is not
   possible yet.
 - The Git commit is not saved. The app should record it beside the run.
