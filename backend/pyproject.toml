@@ -5,11 +5,17 @@ description = "The AutoInsight AI engine: reads a table and describes it honestl
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.1",
+    "fastapi>=0.170.9",
+    "filelock>=4.7.0",
+    "jinja2>=3.1.6",
     "lightgbm>=4.7.0",
     "pandas>=3.1.2",
     "pyarrow>=27.0.0",
     "scikit-learn>=1.10.0",
+    "sqlalchemy>=2.1.10",
     "statsmodels>=0.15.0",
+    "uvicorn>=0.58.0",
 ]
 
 [build-system]
@@ -18,7 +24,9 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18.4",
     "hypothesis>=6.179.0",
+    "psutil>=7.2.2",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
