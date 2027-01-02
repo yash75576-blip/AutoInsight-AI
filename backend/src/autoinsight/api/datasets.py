@@ -1,5 +1,6 @@
-"""Upload a file, look at it, and correct its column types."""
+"""Upload a file, look at it, correct its column types, and delete it."""
 
+import shutil
 import uuid
 from pathlib import Path
 from typing import Annotated, Literal
@@ -12,14 +13,15 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from autoinsight.api.describe import describe_run
-from autoinsight.api.errors import not_found
+from autoinsight.api.describe import ACTIVE, describe_run
+from autoinsight.api.errors import Problem, not_found
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.loading import MAX_BYTES, load_csv
 from autoinsight.engine.loading import Dataset as Table
 from autoinsight.engine.profiling import profile
 from autoinsight.engine.task import suggest_task
 from autoinsight.engine.types import ColumnType, TypeGuess, infer_types
+from autoinsight.examples.examples import recognise
 from autoinsight.store.models import Dataset, Run
 from autoinsight.store.store import Store
 
@@ -60,28 +62,30 @@ async def upload(request: Request, filename: str, store: AppStore) -> dict:
                     )
                 file.write(part)
         # Reading a large file takes many seconds. A thread keeps the app answering meanwhile.
-        return await run_in_threadpool(_save_dataset, store, received, Path(filename).name, size)
+        return await run_in_threadpool(save_dataset, store, received, Path(filename).name)
     finally:
         received.unlink(missing_ok=True)
 
 
-def _save_dataset(store: Store, path: Path, filename: str, size: int) -> dict:
-    table = load_csv(path, store.datasets, filename)
-    guesses = infer_types(table.table)
-    description = profile(table, 0, guesses)  # the real number is added when it is read
-    with store.session() as db, db.begin():
-        dataset = Dataset(
-            filename=filename,
-            sha256=table.sha256,
-            size_bytes=size,
-            n_rows=description["n_rows"],
-            n_columns=description["n_columns"],
-            profile=description,
-            guesses={name: [guess.type, guess.reason] for name, guess in guesses.items()},
-        )
-        db.add(dataset)
-        db.flush()
-        return {"id": dataset.id}
+def save_dataset(store: Store, path: Path, filename: str) -> dict:
+    """Read a file, describe it, and keep both. The answer is its number."""
+    with store.shared_folders:
+        table = load_csv(path, store.datasets, filename)
+        guesses = infer_types(table.table)
+        description = profile(table, 0, guesses)  # the real number is added when it is read
+        with store.session() as db, db.begin():
+            dataset = Dataset(
+                filename=filename,
+                sha256=table.sha256,
+                size_bytes=path.stat().st_size,
+                n_rows=description["n_rows"],
+                n_columns=description["n_columns"],
+                profile=description,
+                guesses={name: [guess.type, guess.reason] for name, guess in guesses.items()},
+            )
+            db.add(dataset)
+            db.flush()
+            return {"id": dataset.id}
 
 
 @router.get("/datasets")
@@ -106,6 +110,21 @@ def list_datasets(store: AppStore) -> list[dict]:
 def get_dataset(dataset_id: int, store: AppStore) -> dict:
     with store.session() as db:
         return _describe(find_dataset(db, dataset_id))
+
+
+@router.delete("/datasets/{dataset_id}", status_code=204)
+def delete_dataset(dataset_id: int, store: AppStore) -> None:
+    """Delete a file, with every run that used it."""
+    with store.shared_folders:
+        with store.writing() as db:
+            dataset = find_dataset(db, dataset_id)
+            refuse_if_working(dataset.runs)
+            folders = [store.run_folder(run) for run in dataset.runs]
+            same_file = select(Dataset.id).where(Dataset.sha256 == dataset.sha256)
+            if len(db.scalars(same_file).all()) == 1:  # no other upload shares its folder
+                folders.append(store.parquet(dataset).parent)
+            db.delete(dataset)
+        remove_folders(folders)
 
 
 @router.get("/datasets/{dataset_id}/preview")
@@ -156,6 +175,37 @@ def find_dataset(db: Session, dataset_id: int) -> Dataset:
     return dataset
 
 
+def refuse_if_working(runs: list[Run]) -> None:
+    """The worker may be writing into a run's folder, so it has to stop before the folder goes."""
+    for run in runs:
+        if run.jobs[-1].status in ACTIVE:
+            raise Problem(
+                409,
+                "busy",
+                f"The run that predicts {run.settings['target']} is still working. Open it and "
+                "cancel it first.",
+            )
+
+
+def remove_folders(folders: list[Path]) -> None:
+    """Do this after the rows are gone. Then files that stay behind cannot confuse the app."""
+    left = []
+    for folder in folders:
+        try:
+            shutil.rmtree(folder)
+        except FileNotFoundError:
+            pass  # a run that was stopped early never made one
+        except OSError:  # Windows does not delete a file that another program has open
+            left.append(str(folder))
+    if left:
+        raise Problem(
+            500,
+            "files_left",
+            "It is gone from the app, but some files could not be deleted. Another program may "
+            f"have them open. You can delete this yourself: {', '.join(left)}",
+        )
+
+
 def column_types(dataset: Dataset) -> dict[str, str]:
     return {column["name"]: column["type"] for column in dataset.profile["columns"]}
 
@@ -169,7 +219,12 @@ def _describe(dataset: Dataset) -> dict:
         column | {"guessed_type": dataset.guesses[column["name"]][0]}
         for column in dataset.profile["columns"]
     ]
-    return {**dataset.profile, "dataset_id": dataset.id, "columns": columns}
+    return {
+        **dataset.profile,
+        "dataset_id": dataset.id,
+        "columns": columns,
+        "example": recognise(dataset.sha256),
+    }
 
 
 def _replace_column(old: dict, name: str, fresh: dict) -> dict:

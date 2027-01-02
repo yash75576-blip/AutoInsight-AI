@@ -24,8 +24,21 @@ export interface Warning {
   message: string
 }
 
+/** A ready-made file, and what is known about it. */
+export interface Example {
+  slug: string
+  title: string
+  about: string
+  problem: string
+  truth: string
+  source: string
+  url: string
+  licence: string
+}
+
 export interface Profile {
   dataset_id: number
+  example: Example | null
   filename: string
   n_rows: number
   n_columns: number
@@ -64,6 +77,8 @@ export interface Run {
   task: Task
   state: 'working' | 'questions' | 'finished' | 'stopped'
   suspects: Suspect[] | null
+  choices: NewRun
+  example: Example | null
   created_at: number
   worker: boolean
   job: Job
@@ -188,8 +203,11 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 }
 
 export const api = {
+  examples: () => call<Example[]>('GET', '/examples'),
+  tryExample: (slug: string) => call<Run>('POST', `/examples/${slug}`),
   datasets: () => call<DatasetSummary[]>('GET', '/datasets'),
   dataset: (id: string) => call<Profile>('GET', `/datasets/${id}`),
+  deleteDataset: (id: number) => call<void>('DELETE', `/datasets/${id}`),
   preview: (id: string) =>
     call<{ columns: string[]; rows: (string | null)[][] }>('GET', `/datasets/${id}/preview`),
   changeType: (id: string, column: string, type: ColumnType) =>
@@ -201,6 +219,7 @@ export const api = {
     ),
   startRun: (id: string, run: NewRun) => call<Run>('POST', `/datasets/${id}/runs`, run),
   run: (id: string) => call<Run>('GET', `/runs/${id}`),
+  deleteRun: (id: number) => call<void>('DELETE', `/runs/${id}`),
   answer: (id: string, known: Record<string, boolean>) =>
     call<Run>('POST', `/runs/${id}/answers`, { known }),
   cancel: (id: string) => call<Run>('POST', `/runs/${id}/cancel`),

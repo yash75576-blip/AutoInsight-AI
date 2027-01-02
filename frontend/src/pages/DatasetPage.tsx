@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { api, type Column, type Profile } from '../api.ts'
 import { Button, Loading, Section, Wide } from '../components/basics.tsx'
+import ExampleNote from '../components/ExampleNote.tsx'
 import TypeSelect from '../components/TypeSelect.tsx'
 import { count, number, plural } from '../format.ts'
 
@@ -22,6 +23,7 @@ export default function DatasetPage() {
       <p className="mt-2 text-slate">
         {plural(profile.n_rows, 'row')} and {plural(profile.n_columns, 'column')}
       </p>
+      <ExampleNote example={profile.example} />
       <div className="mt-6">
         <Button onClick={() => navigate(`/datasets/${id}/setup`)}>Choose what to predict</Button>
       </div>

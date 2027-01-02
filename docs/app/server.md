@@ -8,6 +8,7 @@ The app is two Python programs and one web page.
 | Worker | `backend/src/autoinsight/worker.py` | Trains models, one job at a time. See [worker.md](worker.md) |
 | Pages | `frontend/src` | Draws what the server says. See [screens.md](screens.md) |
 | Storage | `backend/src/autoinsight/store` | The SQLite database and the folder of files that the two programs share |
+| Examples | `backend/src/autoinsight/examples` | Three ready-made files. See [examples.md](examples.md) |
 | Report | `backend/src/autoinsight/report` | Turns saved results into one HTML page |
 
 `uv run python -m autoinsight` starts the server and the worker together. The engine has no web code
@@ -56,6 +57,19 @@ arrive and stops at 50 MB, so a huge file never fills the disk.
 **Changing a type describes one column again, not the whole table.** On the largest file this takes a
 moment instead of ten seconds. A test checks that the answer equals a full new profile.
 
+**Deleting takes the rows first, then the files.** Windows keeps a file that another program has open. The
+run is then still gone from the app, and the message says which folder is left. The other way round, a
+run could stay in the list with half of its results. Three more rules keep this safe:
+
+- A run that is still working cannot be deleted, because the worker writes into its folder. The app looks
+  and deletes in one transaction, and takes SQLite's write lock before it looks. So the worker cannot
+  start the job in between.
+- Two uploads of the same file share one folder, which goes with the last of them.
+- **No number is used twice.** SQLite normally gives the number of the newest row away again once that row
+  is deleted. A saved report of run 7 could then belong to a different run 7. `AUTOINCREMENT` prevents
+  that. SQLite can only add it by copying the table, so that is what migration 0002 does. A test updates
+  a filled older database, and compares every row before and after.
+
 **Only this computer can use the app.** It listens on `127.0.0.1`, so there is no sign-in. That leaves
 one danger: another website, open in the same browser, could send requests to it. Two rules stop that:
 
@@ -77,12 +91,16 @@ the page shows it as it is.
 - There is no password. What stops another website from reading your data?
 - Two programs write to one SQLite file. What can go wrong, and what did you do about it?
 - Why does the leakage question come before training, and not with the results?
+- What could go wrong if a run is deleted while the worker is busy with it?
+- Why does a new run never get the number of a deleted one?
 
 ## Known limits
 
 - It is for one person on one computer. For several people it would need sign-in and PostgreSQL.
-- Nothing can be deleted from the screens yet. To start fresh, close the app and delete `var/`.
-- The server reads an upload itself. Two large uploads at once would use about 4 GB of memory.
+- Each run counts its own openings of the locked rows. Two runs that predict the same column usually lock
+  the same rows. So a second run, or deleting the first, allows another look that nobody counts.
+- The server reads uploads itself, one at a time. A second large upload waits for the first.
+- After an update has changed the tables, an older version of the app cannot open the same `var/` folder.
 - Leakage is checked twice, once before the question and again inside the training run, because the
   engine's `run` always records it. On the largest file that adds 16 seconds.
 

@@ -1,23 +1,31 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { api, type Column, type Profile, type Split, type Task } from '../api.ts'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { api, type Column, type NewRun, type Profile, type Split, type Task } from '../api.ts'
 import { Button, Loading, Problem } from '../components/basics.tsx'
 
 export default function SetupPage() {
   const id = useParams().id!
+  const from = useSearchParams()[0].get('from') // the run that "Make other choices" came from
   const { data, error } = useQuery({ queryKey: ['dataset', id], queryFn: () => api.dataset(id) })
-  return data ? <Setup id={id} profile={data} /> : <Loading error={error} />
+  const earlier = useQuery({
+    queryKey: ['run', from],
+    queryFn: () => api.run(from!),
+    enabled: from !== null,
+  })
+  if (!data || earlier.isLoading) return <Loading error={error} />
+  return <Setup id={id} profile={data} earlier={earlier.data?.choices} />
 }
 
-function Setup({ id, profile }: { id: string; profile: Profile }) {
+function Setup({ id, profile, earlier }: { id: string; profile: Profile; earlier?: NewRun }) {
   const navigate = useNavigate()
-  const [target, setTarget] = useState('')
-  const [chosenTask, setChosenTask] = useState<Task | null>(null) // null: follow the suggestion
-  const [split, setSplit] = useState<Split>('random')
-  const [splitColumn, setSplitColumn] = useState('')
-  const [leaveOut, setLeaveOut] = useState<string[]>([])
-  const [folds, setFolds] = useState(5)
+  const [target, setTarget] = useState(earlier?.target ?? '')
+  // null: follow the suggestion
+  const [chosenTask, setChosenTask] = useState<Task | null>(earlier?.task ?? null)
+  const [split, setSplit] = useState<Split>(earlier?.split ?? 'random')
+  const [splitColumn, setSplitColumn] = useState(earlier?.split_column ?? '')
+  const [leaveOut, setLeaveOut] = useState<string[]>(earlier?.leave_out ?? [])
+  const [folds, setFolds] = useState(earlier?.n_folds ?? 5)
 
   const suggestion = useQuery({
     queryKey: ['task', id, target, profile.columns.find((one) => one.name === target)?.type],

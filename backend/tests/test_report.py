@@ -29,6 +29,7 @@ def test_the_report_says_what_was_saved(run):
         "Random forest",
         "17.67 ± 0.03489",
         "236 were used to train",
+        "costly was left out. It predicts price almost perfectly on its own",
         "Curved relationship (deal with this first)",
         "The spread alarm disappears once the shape problem is dealt with.",
         "No time order was declared.",
@@ -68,6 +69,12 @@ def test_the_summary_counts_rounds_won_and_openings():
     assert f"in {won} of 3 rounds" in said[0]
     assert "The curve is clearest in area." in said[1]
     assert "opened 2 times" in said[2]
+
+
+def test_the_summary_names_what_was_left_out_as_leakage():
+    assert len(summarize(RESULTS, None, {"area": True})) == 2
+    said = summarize(RESULTS, None, {"a": False, "b": False, "area": True, "c": False})
+    assert said[1].startswith("a, b and c were left out. Each of them predicts price almost")
 
 
 def test_the_summary_admits_when_nothing_beats_the_baseline():

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, isActive, type Run } from '../api.ts'
 import { Button, Loading, Problem } from '../components/basics.tsx'
+import ExampleNote from '../components/ExampleNote.tsx'
 import { duration, plural } from '../format.ts'
 import { useRunAction } from '../useRunAction.ts'
 import Results from './Results.tsx'
@@ -22,6 +23,7 @@ export default function RunPage() {
         <Link to={`/datasets/${run.dataset_id}`}>{run.filename}</Link>
       </p>
       <h1 className="break-words">Predicting {run.target}</h1>
+      <ExampleNote example={run.example} />
       <Problem error={error} />
       {run.state === 'working' && <Working run={run} />}
       {run.state === 'questions' && <Questions run={run} />}
@@ -162,7 +164,7 @@ function Stopped({ run }: { run: Run }) {
             Try again
           </Button>
         )}
-        <Button quiet onClick={() => navigate(`/datasets/${run.dataset_id}/setup`)}>
+        <Button quiet onClick={() => navigate(`/datasets/${run.dataset_id}/setup?from=${run.id}`)}>
           Make other choices
         </Button>
       </div>

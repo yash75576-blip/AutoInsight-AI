@@ -63,7 +63,7 @@ def build_report(run: Run, results: dict, test_set: dict | None) -> str:
         diagnosis=results["diagnosis"],
         metrics=list(results["leaderboard"][0]["average"]),
         openings=test_set["openings"] if test_set else [],
-        summary=summarize(results, test_set),
+        summary=summarize(results, test_set, run.answers),
         split_text=names.SPLITS[results["split"]],
         answers=run.answers or {},
     )

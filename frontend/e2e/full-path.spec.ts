@@ -77,4 +77,39 @@ test('a file that cannot be used is explained, and training can be cancelled', a
   await expect(page.getByText(/Training Random forest/)).toBeVisible()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(page.getByText('You cancelled this run.')).toBeVisible({ timeout: 5_000 })
+
+  await page.getByRole('button', { name: 'Make other choices' }).click()
+  await expect(page.getByLabel('Column to predict')).toHaveValue('price')
+  await expect(page.getByLabel('area')).toBeChecked()
+  await expect(page.getByLabel('tax')).not.toBeChecked()
+})
+
+test('an example finds its problem, and can be deleted again', async ({ page }) => {
+  await page.goto('/')
+  const card = page.getByRole('listitem').filter({ hasText: 'How tall is someone?' })
+  await card.getByRole('button', { name: 'Try this example' }).click()
+
+  // The note says which row is wrong, and the app finds the same one by itself.
+  await expect(page.getByText('Line 13 says that a woman weighs 166 kg')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /A few rows decide/ })).toContainText(
+    'Deal with this first',
+  )
+  await expect(page.getByText('with the header as line 1: 13.')).toBeVisible()
+  await page.getByRole('link', { name: 'Make other choices' }).click()
+  await expect(page.getByLabel('Column to predict')).toHaveValue('height')
+  await expect(page.getByLabel('repht')).not.toBeChecked()
+
+  await page.goto('/')
+  const run = page.getByRole('link', { name: 'Predicting height' })
+  const file = page.getByRole('link', { name: 'heights.csv' })
+  const sure = page.getByRole('dialog').getByRole('button', { name: 'Delete' })
+  await page.getByRole('button', { name: 'Delete the run that predicts height' }).click()
+  await page.getByRole('button', { name: 'Keep it' }).click()
+  await expect(run).toBeVisible()
+  await page.getByRole('button', { name: 'Delete the run that predicts height' }).click()
+  await sure.click()
+  await expect(run).toHaveCount(0)
+  await page.getByRole('button', { name: 'Delete heights.csv' }).click()
+  await sure.click()
+  await expect(file).toHaveCount(0)
 })

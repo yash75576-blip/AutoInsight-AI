@@ -1,0 +1,2 @@
+# The app tells its examples apart by their bytes, so Git must not change their line endings.
+backend/src/autoinsight/examples/*.csv -text

@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 from app_helpers import houses, open_app, upload
 
@@ -78,6 +80,7 @@ def test_changing_one_type_gives_the_same_profile_as_starting_again(app, dataset
     change = {"column": "zone", "type": "category"}
     changed = app.patch(f"{dataset}/columns", json=change).json()
     assert app.get(dataset).json() == changed
+    assert changed.pop("example") is None
 
     path = tmp_path / "houses.csv"
     path.write_bytes(houses())
@@ -122,3 +125,67 @@ def test_the_task_follows_the_target(app, dataset):
     assert suggest("costly").json()["task"] == "classification"
     assert suggest("house_id").json()["code"] == "unsuitable_target"
     assert suggest("nothing").status_code == 404
+
+
+def start(app, dataset) -> int:
+    """No worker runs in these tests, so the run waits until it is cancelled."""
+    return app.post(f"{dataset}/runs", json={"target": "price", "task": "regression"}).json()["id"]
+
+
+def test_deleting_a_file_deletes_its_runs_and_folders(app, dataset, tmp_path):
+    again = f"/api/datasets/{upload(app, houses()).json()['id']}"  # the same file, so one folder
+    run = start(app, dataset)
+    refused = app.delete(dataset)
+    assert (refused.status_code, refused.json()["code"]) == (409, "busy")
+
+    app.post(f"/api/runs/{run}/cancel")
+    results = tmp_path / "runs" / str(run)
+    results.mkdir(parents=True)
+    (results / "results.json").write_text("{}")
+    assert app.delete(dataset).status_code == 204
+    assert not results.exists()
+    for gone in (dataset, f"/api/runs/{run}"):
+        assert app.get(gone).status_code == 404
+        assert app.delete(gone).status_code == 404
+
+    assert app.get(f"{again}/preview").status_code == 200
+    assert app.delete(again).status_code == 204
+    assert app.get("/api/datasets").json() == []
+    assert list((tmp_path / "datasets").iterdir()) == []
+
+
+def test_deleting_a_run_keeps_the_file_and_retires_the_number(app, dataset):
+    run = start(app, dataset)
+    assert app.delete(f"/api/runs/{run}").json()["code"] == "busy"
+    app.post(f"/api/runs/{run}/cancel")
+    assert app.delete(f"/api/runs/{run}").status_code == 204
+    (listed,) = app.get("/api/datasets").json()
+    assert listed["runs"] == []
+    assert start(app, dataset) == run + 1
+
+
+def test_files_that_cannot_be_deleted_are_named(app, dataset, tmp_path, monkeypatch):
+    def in_use(folder):
+        raise PermissionError
+
+    monkeypatch.setattr(datasets.shutil, "rmtree", in_use)
+    answer = app.delete(dataset)
+    assert answer.json()["code"] == "files_left"
+    (folder,) = (tmp_path / "datasets").iterdir()
+    assert str(folder) in answer.json()["message"]
+    assert app.get("/api/datasets").json() == []
+
+
+def test_deleting_waits_for_an_upload_of_the_same_file(app, dataset, monkeypatch):
+    deleting = threading.Thread(target=app.delete, args=(dataset,))
+
+    def profile_while_deleting(*args):
+        deleting.start()
+        deleting.join(1)  # long enough to delete the folder, if nothing held it back
+        return profile(*args)
+
+    monkeypatch.setattr(datasets, "profile", profile_while_deleting)
+    again = upload(app, houses()).json()["id"]
+    deleting.join()
+    assert app.get(dataset).status_code == 404
+    assert app.get(f"/api/datasets/{again}/preview").status_code == 200

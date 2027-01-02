@@ -43,6 +43,8 @@ def test_what_the_user_would_not_know_is_left_out(app, finished):
     results = answer["results"]
     assert results["inputs"] == ["area", "city", "zone"]
     assert results["settings"]["leave_out"] == ["costly", "tax"]
+    assert app.get(f"/api/runs/{finished}").json()["choices"]["leave_out"] == ["costly", "tax"]
+    assert answer["summary"][1].startswith("tax was left out.")
     assert results["leakage_suspects"] == []
     assert results["diagnosis"]["root_cause"] == "shape"
     assert {row["model"] for row in results["leaderboard"]} <= set(answer["names"]["models"])
@@ -95,6 +97,22 @@ def test_a_run_without_suspects_trains_at_once(app, dataset):
     assert answer["results"]["no_diagnosis"]["message"] in report
 
 
+def test_an_example_runs_without_a_file(app):
+    offered = app.get("/api/examples").json()
+    assert [example["slug"] for example in offered] == ["fish", "hotel", "heights"]
+    assert app.post("/api/examples/nothing").status_code == 404
+
+    run = app.post("/api/examples/heights").json()
+    assert run["example"] == offered[2]
+    assert run["choices"]["split"] == "random" and run["choices"]["split_column"] is None
+    done = when_idle(app, run["id"])
+    assert done["state"] == "finished", done["job"]["error"]
+    results = app.get(f"/api/runs/{run['id']}/results").json()["results"]
+    assert results["inputs"] == ["sex", "weight"]
+    assert results["diagnosis"]["root_cause"] == "influence"
+    assert app.get(f"/api/datasets/{run['dataset_id']}").json()["example"] == offered[2]
+
+
 def test_every_question_needs_an_answer(app, dataset):
     run = app.post(f"{dataset}/runs", json=REGRESSION).json()
     here = f"/api/runs/{run['id']}"
@@ -132,6 +150,7 @@ def test_choices_that_cannot_work_are_refused(app, dataset, change, code):
 def test_groups_and_times_reach_the_engine(app, dataset, split, column):
     wanted = {**REGRESSION, "leave_out": ["tax", "costly"], "split": split, "split_column": column}
     run = app.post(f"{dataset}/runs", json=wanted).json()
+    assert run["choices"] == wanted  # so the setup page can offer them again
     app.post(f"/api/runs/{run['id']}/cancel")
     with app.app.state.store.session() as db:
         settings = db.get(Run, run["id"]).settings
