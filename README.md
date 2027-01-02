@@ -8,8 +8,7 @@ to find the root cause of statistical problems, apply a fix, and test again
 to show whether the fix worked.
 
 **Status:** the first full version works from upload to report. How often the
-diagnosis is right has not been measured yet. That is
-[Study A](docs/study-a-test-spec.md).
+diagnosis is right has been [measured on simulated tables](#how-often-is-the-diagnosis-right).
 
 ## What it does
 
@@ -27,6 +26,47 @@ Your file never leaves your computer.
 
 No file at hand? The home page has [three examples](docs/app/examples.md), each
 with a different problem.
+
+## How often is the diagnosis right?
+
+We tested it once, on 15,200 simulated tables where the right answer is known. A
+teammate made the tables, kept them secret until the engine was locked, and ran
+the test. The rules were [fixed beforehand](docs/study-a-test-spec.md), and every
+method was set to raise a false alarm on about 5% of clean tables.
+
+This is how often each method named the right cause:
+
+| Problem in the table | Rows | Engine | Separate tests | Combined tests |
+|---|---|---|---|---|
+| Curve, 6 kinds | 240 | 76–94% | 3–31% | 68–89% |
+| Curve, 6 kinds | 900 | 99–100% | 6–50% | 97–100% |
+| Uneven noise, 3 kinds | 240 | 52–89% | 2–84% | 54–84% |
+| Uneven noise, 3 kinds | 900 | 88–99% | 1–100% | 89–99% |
+| Errors linked over time, 2 kinds | 240 | 87–88% | 89% | 57–59% |
+| Errors linked over time, 2 kinds | 900 | 97% | 100% | 98–99% |
+
+Each range runs from the kind a method gets right least often to the one it gets
+right most often. The other two are simpler methods that we wrote ourselves, not
+published ones. *Separate tests* runs the usual checks one by one and blames the
+strongest alarm. *Combined tests* checks several causes together, and corrects one
+before it looks for the next.
+
+Where the engine is weak:
+
+- **Errors linked over time, 900 rows:** separate tests are better.
+- **Noise that is bigger at both ends, 240 rows:** it is right only about half the
+  time. Combined tests do about the same.
+- **A sudden step, 900 rows:** in about a quarter of the tables, it also names a
+  problem that is not there. That is twice as often as combined tests.
+- **False alarms in the app:** the app is less strict than the test was, because it
+  allows each check its own 5%. Set like that, the engine raises a false alarm on
+  16–18% of the same clean tables. We worked this out after the test.
+- **Real data:** the tables are simulated, with one problem at most. They do not
+  show how well it works on real files.
+
+[All the results](docs/study-a-results.md) include every answer and the code that
+made the tables. Before the engine was locked, we improved it using
+[separate practice tables](docs/engine/changes-after-practice.md).
 
 ## Start it
 
@@ -93,5 +133,5 @@ Python, FastAPI, SQLite, scikit-learn, LightGBM, statsmodels, React, TypeScript
 ## Team
 
 - Yash: engine, models, statistical diagnostics and app
-- (your friend's name): design of Study A, its rival methods, scoring code and
-  test data, and the comparison with existing platforms
+- Yash's teammate: design and final run of Study A, its rival methods, scoring code
+  and test data, and the comparison with existing platforms
