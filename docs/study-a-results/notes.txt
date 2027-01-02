@@ -1,0 +1,8 @@
+Method 2 (separate_tests) only ever suggests squared_terms for a curve. It cannot get the fix right where only spline or interaction suits, as with S-shaped curves and products.
+heteroTests only looks for uneven noise, so it cannot name a curve. It has its own table.
+A failure counts as a wrong cause and fix, or as a false alarm on a clean table.
+
+engine: failed on 0 of 15200 tables
+separate_tests: failed on 0 of 15200 tables
+combined_tests: failed on 0 of 15200 tables
+hetero_tests: failed on 0 of 12800 tables
