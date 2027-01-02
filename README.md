@@ -28,7 +28,7 @@ Your file never leaves your computer.
 ## Start it
 
 You need [Git](https://git-scm.com), [uv](https://docs.astral.sh/uv) and
-[Node.js](https://nodejs.org) 22 or later. On Windows, in PowerShell:
+[Node.js](https://nodejs.org) 22.22 or later. On Windows, in PowerShell:
 
 ```
 winget install Git.Git
@@ -48,9 +48,10 @@ cd ../backend
 uv run python -m autoinsight
 ```
 
-On Linux and Mac, write `npm` in place of `npm.cmd`. The app opens at
-http://127.0.0.1:8000, and Ctrl+C stops it. Next time, only the last command
-is needed.
+On Linux and Mac, write `npm` in place of `npm.cmd`. The browser opens at
+http://127.0.0.1:8000 when the app is ready. That can take half a minute, and
+longer the first time. Ctrl+C stops it. Next time, only the last command is
+needed.
 
 Files and results are kept in the `var` folder. To keep them somewhere else,
 set the environment variable `AUTOINSIGHT_VAR` to another folder.
