@@ -7,6 +7,7 @@ import pytest
 from app_helpers import open_app, slow_table, upload, wait_until, when_idle
 
 from autoinsight import worker
+from autoinsight.processes import start_process
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +24,7 @@ def start_worker(app):
     started = []
 
     def start():
-        started.append(worker.start_process(worker.main, app.root))
+        started.append(start_process(worker.main, app.root))
         return started[-1]
 
     yield start

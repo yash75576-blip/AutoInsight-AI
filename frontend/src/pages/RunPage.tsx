@@ -31,8 +31,12 @@ export default function RunPage() {
   )
 }
 
+const LOADING_AT_MOST = 90 // seconds; after that, something is wrong
+
 function Working({ run }: { run: Run }) {
   const { job } = run
+  // Just after the app starts, the pages are ready before the worker is.
+  const loading = job.status === 'queued' && !run.worker
   const cancel = useRunAction(run, api.cancel)
   const steps = [
     ['checking', 'Check for leakage'],
@@ -48,7 +52,7 @@ function Working({ run }: { run: Run }) {
   return (
     <div className="mt-8 max-w-2xl">
       <p role="status" className="text-xl font-bold">
-        {job.cancelling ? 'Stopping' : job.step}
+        {job.cancelling ? 'Stopping' : loading ? 'Loading the part that trains models' : job.step}
       </p>
       <div
         role="progressbar"
@@ -71,7 +75,7 @@ function Working({ run }: { run: Run }) {
           job.status === 'running' &&
           'On a large file this takes about half a minute, and the bar stays still.'}
       </p>
-      {job.status === 'queued' && job.waited > 10 && !run.worker && (
+      {job.waited > LOADING_AT_MOST && loading && (
         <Problem
           error={
             new Error('The part of the app that trains models is not running. Start the app again.')

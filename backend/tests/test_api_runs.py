@@ -4,6 +4,7 @@ import pytest
 from app_helpers import houses, open_app, upload, when_idle
 
 from autoinsight import worker
+from autoinsight.processes import start_process
 from autoinsight.store.models import Run
 
 REGRESSION = {"target": "price", "task": "regression", "n_folds": 3}
@@ -13,7 +14,7 @@ REGRESSION = {"target": "price", "task": "regression", "n_folds": 3}
 def app(tmp_path_factory):
     root = tmp_path_factory.mktemp("var")
     with open_app(root) as client:
-        helper = worker.start_process(worker.main, root)
+        helper = start_process(worker.main, root)
         yield client
         helper.terminate()
         helper.join()
