@@ -1,0 +1,154 @@
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api, isActive, type Run } from '../api.ts'
+import { Button, Loading, Problem } from '../components/basics.tsx'
+import { duration, plural } from '../format.ts'
+import { useRunAction } from '../useRunAction.ts'
+import Results from './Results.tsx'
+
+/** One address for a run's whole life: the work, a question, and then the results. */
+export default function RunPage() {
+  const id = useParams().id!
+  const { data: run, error } = useQuery({
+    queryKey: ['run', id],
+    queryFn: () => api.run(id),
+    refetchInterval: (query) => (query.state.data && isActive(query.state.data.job) ? 700 : false),
+  })
+  if (!run) return <Loading error={error} />
+  return (
+    <>
+      <p className="mb-2 text-sm">
+        <Link to={`/datasets/${run.dataset_id}`}>{run.filename}</Link>
+      </p>
+      <h1 className="break-words">Predicting {run.target}</h1>
+      <Problem error={error} />
+      {run.state === 'working' && <Working run={run} />}
+      {run.state === 'questions' && <Questions run={run} />}
+      {run.state === 'stopped' && <Stopped run={run} />}
+      {run.state === 'finished' && <Results run={run} />}
+    </>
+  )
+}
+
+function Working({ run }: { run: Run }) {
+  const { job } = run
+  const cancel = useRunAction(run, api.cancel)
+  const steps = [
+    ['checking', 'Check for leakage'],
+    ['training', 'Train and compare the models'],
+    run.task === 'regression'
+      ? ['diagnosing', 'Look for problems in the data']
+      : ['saving', 'Save the results'],
+  ]
+  const now =
+    job.status === 'queued' && job.kind === 'check'
+      ? -1
+      : steps.findIndex(([stage]) => stage === job.stage)
+  return (
+    <div className="mt-8 max-w-2xl">
+      <p role="status" className="text-xl font-bold">
+        {job.cancelling ? 'Stopping' : job.step}
+      </p>
+      <progress
+        aria-label="Models trained"
+        className="mt-4 h-3 w-full accent-ink"
+        value={job.done}
+        max={job.total || 1}
+      />
+      <p className="mt-1 text-sm text-slate">
+        {job.seconds !== null && `Running for ${duration(job.seconds)}. `}
+        {job.status === 'queued' &&
+          job.ahead > 0 &&
+          `${plural(job.ahead, 'job')} to finish first. `}
+        {(job.stage === 'checking' || job.stage === 'diagnosing') &&
+          job.status === 'running' &&
+          'On a large file this takes about half a minute, and the bar stays still.'}
+      </p>
+      {job.status === 'queued' && job.waited > 10 && !run.worker && (
+        <Problem
+          error={
+            new Error('The part of the app that trains models is not running. Start the app again.')
+          }
+        />
+      )}
+      <ol className="my-6">
+        {steps.map(([stage, name], place) => (
+          <li
+            key={stage}
+            aria-current={place === now ? 'step' : undefined}
+            className={`border-l-4 py-2 pl-4 ${place === now ? 'border-sun font-semibold' : place < now ? 'border-ink' : 'border-line text-slate'}`}
+          >
+            {name}
+            {place < now && ': done'}
+          </li>
+        ))}
+      </ol>
+      <Button quiet disabled={job.cancelling || cancel.isPending} onClick={() => cancel.mutate()}>
+        Cancel
+      </Button>
+      <Problem error={cancel.error} />
+      <p className="mt-6 text-sm text-slate">You can close this page. The work carries on.</p>
+    </div>
+  )
+}
+
+function Questions({ run }: { run: Run }) {
+  const [known, setKnown] = useState<Record<string, boolean>>({})
+  const answer = useRunAction(run, api.answer)
+  const suspects = run.suspects ?? []
+  return (
+    <div className="mt-6 max-w-2xl">
+      <p>
+        {suspects.length === 1 ? 'One column looks' : 'Some columns look'} too good to be true. A
+        value that is only filled in later, or is calculated from {run.target}, would make the
+        models look far better than they are. Only you can tell.
+      </p>
+      {suspects.map(({ column, question }) => (
+        <fieldset key={column} className="mt-8 border-t-2 border-ink pt-4">
+          <legend className="float-left mb-2 w-full font-bold break-words">{question}</legend>
+          <div className="clear-both">
+            {[true, false].map((value) => (
+              <label key={String(value)} className="flex min-h-10 items-center gap-3">
+                <input
+                  type="radio"
+                  className="size-4 shrink-0"
+                  name={column}
+                  checked={known[column] === value}
+                  onChange={() => setKnown((old) => ({ ...old, [column]: value }))}
+                />
+                {value ? 'Yes, I would know it, so use it' : 'No, so leave it out'}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
+      <div className="mt-8">
+        <Button
+          disabled={answer.isPending || suspects.some(({ column }) => !(column in known))}
+          onClick={() => answer.mutate(known)}
+        >
+          Train the models
+        </Button>
+        <Problem error={answer.error} />
+      </div>
+    </div>
+  )
+}
+
+function Stopped({ run }: { run: Run }) {
+  const retry = useRunAction(run, api.retry)
+  const { error } = run.job
+  return (
+    <div className="mt-6 max-w-2xl">
+      {error ? <Problem error={new Error(error.message)} /> : <p>You cancelled this run.</p>}
+      <div className="mt-6 flex flex-wrap items-center gap-5">
+        <Button disabled={retry.isPending} onClick={() => retry.mutate()}>
+          Try again
+        </Button>
+        <Link to={`/datasets/${run.dataset_id}/setup`}>Change the choices</Link>
+      </div>
+      <Problem error={retry.error} />
+    </div>
+  )
+}
