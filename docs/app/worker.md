@@ -43,6 +43,13 @@ Try again. This is safe only because there can never be two workers.
 system holds the lock, so it disappears with the process, even after a crash. Checking whether a file
 exists would not work, because a crash leaves the file behind.
 
+## Starting
+
+The worker and the server both load the scientific libraries, which is the slow part of starting. The app
+starts the worker first, so both load at the same time. The pages can still be ready a little before the
+worker. A run that is started in those seconds waits in the queue, and the page says that the part that
+trains models is loading. Only after 90 seconds does it say that something is wrong.
+
 ## Two small races
 
 - The user cancels a waiting job at the moment the worker takes it. Both use an `UPDATE` that only

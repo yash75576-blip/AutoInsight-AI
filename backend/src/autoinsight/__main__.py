@@ -4,10 +4,13 @@ uv run python -m autoinsight
 """
 
 import argparse
+import signal
 import socket
 import threading
 import time
 import webbrowser
+
+from autoinsight.processes import run_worker, start_process
 
 
 def main() -> None:
@@ -17,25 +20,27 @@ def main() -> None:
     chosen = options.parse_args()
 
     print("Starting AutoInsight AI. This can take half a minute.", flush=True)
-    # Loading the scientific libraries is the slow part. It happens here, and not at the top of the
-    # file, so that the message above is on the screen while the user waits.
-    import uvicorn
-
-    from autoinsight import worker
-    from autoinsight.api.app import create_app
-    from autoinsight.store.store import default_root
-
-    helper = worker.start_process(worker.beside_the_app)
-    threading.Thread(
-        target=say_when_ready, args=(chosen.port, not chosen.no_browser), daemon=True
-    ).start()
-    print(f"Your data stays in {default_root()}.", flush=True)
+    # Loading the scientific libraries is the slow part, and the worker and the server both need
+    # them. So start the worker first, and load them here at the same time. They are not at the top
+    # of this file, so that the message above is on the screen while the user waits.
+    helper = start_process(run_worker)
     try:
+        import uvicorn
+
+        from autoinsight.api.app import create_app
+        from autoinsight.store.store import default_root
+
+        threading.Thread(
+            target=say_when_ready, args=(chosen.port, not chosen.no_browser), daemon=True
+        ).start()
+        print(f"Your data stays in {default_root()}.", flush=True)
         # Only this computer can reach 127.0.0.1.
         uvicorn.run(create_app(), host="127.0.0.1", port=chosen.port, log_level="warning")
     except KeyboardInterrupt:
         pass
     finally:
+        # A second Ctrl+C must not interrupt the closing.
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         helper.terminate()
         helper.join()
 

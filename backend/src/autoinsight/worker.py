@@ -8,9 +8,7 @@ how it is doing through a pipe, so ending it at any moment cannot damage the dat
 """
 
 import multiprocessing
-import os
 import subprocess
-import threading
 import time
 import traceback
 from dataclasses import dataclass, field
@@ -22,6 +20,7 @@ from sqlalchemy import select, update
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.runs import RunSettings, load_experiment, open_saved_test_set, run
 from autoinsight.engine.training import find_leakage_suspects
+from autoinsight.processes import start_process, stop_with_parent
 from autoinsight.store.models import Job, Run, Worker
 from autoinsight.store.store import Store, default_root
 
@@ -80,29 +79,6 @@ def main(root: Path | str | None = None) -> int:
     finally:
         lock.release()
         store.close()
-
-
-def beside_the_app() -> None:
-    """How `python -m autoinsight` runs the worker, so that closing the app closes both."""
-    stop_with_parent()
-    main()
-
-
-def start_process(target, *args) -> multiprocessing.Process:
-    """Start a Python process the same way on every system: from nothing."""
-    process = multiprocessing.get_context("spawn").Process(target=target, args=args)
-    process.start()
-    return process
-
-
-def stop_with_parent() -> None:
-    """Call this first in a child process. If the parent dies, even by force, so does the child."""
-
-    def wait() -> None:
-        multiprocessing.parent_process().join()
-        os._exit(1)
-
-    threading.Thread(target=wait, daemon=True).start()
 
 
 def _close_interrupted_jobs(store: Store) -> None:
