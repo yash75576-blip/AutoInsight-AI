@@ -35,6 +35,7 @@ export interface Profile {
 }
 
 export interface Job {
+  id: number
   kind: 'check' | 'train' | 'open_test'
   status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled'
   stage: 'checking' | 'training' | 'diagnosing' | 'saving'

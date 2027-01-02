@@ -11,7 +11,7 @@ export default function Results({ run }: { run: Run }) {
   const id = String(run.id)
   const { data, error } = useQuery({
     // Opening the test set changes the results, so each finished job asks for them again.
-    queryKey: ['results', id, run.job.kind, run.job.status, run.job.seconds],
+    queryKey: ['results', id, run.job.id, run.job.status],
     queryFn: () => api.results(id),
     placeholderData: keepPreviousData,
   })

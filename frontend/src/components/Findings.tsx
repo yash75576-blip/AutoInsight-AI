@@ -13,7 +13,7 @@ export default function Findings({ diagnosis, names }: { diagnosis: Diagnosis; n
   return (
     <>
       <p className="mt-2 max-w-2xl text-slate">{diagnosis.note}</p>
-      <ol className="mt-6 grid gap-x-6 sm:grid-cols-2">
+      <ol className="mt-6 grid gap-x-6 sm:grid-flow-col sm:grid-cols-2 sm:grid-rows-4">
         {checks.map(({ check, skipped }) => {
           const found = findings.some((finding) => finding.check === check)
           const symptom = symptoms.find((one) => one.check === check)

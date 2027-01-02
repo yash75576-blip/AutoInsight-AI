@@ -1,7 +1,7 @@
 [project]
 name = "autoinsight"
 version = "0.1.0"
-description = "The AutoInsight AI engine: reads a table and describes it honestly"
+description = "AutoInsight AI: describes a table, compares models on it, and diagnoses its problems"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

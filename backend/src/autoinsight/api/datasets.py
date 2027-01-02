@@ -13,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from autoinsight.api.describe import describe_run
-from autoinsight.api.errors import Problem, not_found
+from autoinsight.api.errors import not_found
 from autoinsight.engine.errors import DatasetError
 from autoinsight.engine.loading import MAX_BYTES, load_csv
 from autoinsight.engine.loading import Dataset as Table
@@ -46,13 +46,7 @@ class Suggestion(BaseModel):
 
 @router.post("/datasets", status_code=201)
 async def upload(request: Request, filename: str, store: AppStore) -> dict:
-    """The request body is the file itself, so we can stop reading as soon as it is too large.
-
-    Asking for text/csv also stops other websites from uploading here. Browsers let any page send
-    a form, but ask us first about any other type of content, and we never agree.
-    """
-    if request.headers.get("content-type", "").split(";")[0] != "text/csv":
-        raise Problem(415, "not_a_csv", "Send the file with the content type text/csv.")
+    """The request body is the file itself, so we can stop reading as soon as it is too large."""
     received = store.uploads / f"{uuid.uuid4()}.csv"
     try:
         size = 0

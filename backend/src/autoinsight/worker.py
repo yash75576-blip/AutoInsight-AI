@@ -161,7 +161,7 @@ def _watch(store: Store, job_id: int, work: Work) -> Outcome:
                 if ours.poll(LOOK_EVERY):
                     kind, *details = ours.recv()
                     if kind != "progress":
-                        child.join()
+                        child.join(10)
                         return Outcome(kind, *details)
                     _save_progress(store, job_id, *details)
             except EOFError:

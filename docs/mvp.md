@@ -1,6 +1,7 @@
 # MVP list
 
-Status: draft for both of us to agree. Once merged, this list is frozen.
+Status: frozen. Since 2 January 2027 Yash also builds the app, so the App column shows who was going to
+build each part. Every row now has code: see [app/server.md](app/server.md).
 
 **Goal:** someone who has never seen the app can upload a CSV and leave with a trustworthy
 model comparison and a diagnosis of its problems. The MVP ends with Phase 3, on 7 March 2027.

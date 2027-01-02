@@ -5,6 +5,7 @@ uv run uvicorn autoinsight.api.app:create_app --factory --reload
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
@@ -16,6 +17,7 @@ from autoinsight.api.errors import Problem, not_found
 from autoinsight.engine.errors import DatasetError
 from autoinsight.store.store import Store, default_root
 
+THIS_COMPUTER = ["127.0.0.1", "localhost"]
 PAGES = Path(__file__).parents[4] / "frontend" / "dist"  # made by `npm run build`
 
 
@@ -30,9 +32,19 @@ def create_app(root: Path | str | None = None, pages: Path = PAGES) -> FastAPI:
 
     app = FastAPI(title="AutoInsight AI", lifespan=lifespan)
     app.state.store = store
-    # There is no sign-in, because the app only answers this computer. Without this check, another
-    # website could point its own address at this computer and read the data through the browser.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+    # There is no sign-in, because the app only answers this computer. But other websites, open in
+    # the same browser, can send requests here too. These two checks turn them away.
+    @app.middleware("http")
+    async def only_our_own_pages(request: Request, call_next):
+        """Browsers say which website a change comes from."""
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).hostname not in THIS_COMPUTER:
+            return JSONResponse({"code": "other_website", "message": "Not allowed."}, 403)
+        return await call_next(request)
+
+    # A website could also point its own address at this computer, and would then look like us.
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=THIS_COMPUTER)
 
     @app.exception_handler(DatasetError)
     def bad_data(_: Request, error: DatasetError) -> JSONResponse:

@@ -1,6 +1,6 @@
 # 3. Do not use Celery or Redis
 
-Status: proposed, 1 January 2027
+Status: built, 2 January 2027
 
 ## Decision
 

@@ -50,12 +50,18 @@ function Working({ run }: { run: Run }) {
       <p role="status" className="text-xl font-bold">
         {job.cancelling ? 'Stopping' : job.step}
       </p>
-      <progress
+      <div
+        role="progressbar"
         aria-label="Models trained"
-        className="mt-4 h-3 w-full accent-ink"
-        value={job.done}
-        max={job.total || 1}
-      />
+        aria-valuenow={job.done}
+        aria-valuemax={job.total || 1}
+        className="mt-4 h-3 w-full rounded-full bg-line"
+      >
+        <div
+          className="h-full rounded-full bg-ink transition-[width]"
+          style={{ width: `${(100 * job.done) / (job.total || 1)}%` }}
+        />
+      </div>
       <p className="mt-1 text-sm text-slate">
         {job.seconds !== null && `Running for ${duration(job.seconds)}. `}
         {job.status === 'queued' &&

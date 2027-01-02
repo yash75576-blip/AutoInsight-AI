@@ -28,8 +28,8 @@ export function Loading({ error }: { error: Error | null }) {
 }
 
 /** Wide tables scroll inside their own box, so the page never scrolls sideways. */
-export function Wide({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto text-sm">{children}</div>
+export function Wide({ tall, children }: { tall?: boolean; children: ReactNode }) {
+  return <div className={`overflow-auto text-sm ${tall ? 'max-h-120' : ''}`}>{children}</div>
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {

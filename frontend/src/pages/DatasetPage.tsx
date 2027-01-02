@@ -53,7 +53,9 @@ function Warnings({ id, profile }: { id: string; profile: Profile }) {
               className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line py-3"
             >
               <span className="max-w-2xl min-w-0 break-words">
-                {column && <strong>{column.name}: </strong>}
+                {column && !warning.message.startsWith(column.name) && (
+                  <strong>{column.name}: </strong>
+                )}
                 {warning.message}
               </span>
               {column && warning.code === 'possible_code' && (
@@ -143,7 +145,7 @@ function Preview({ id }: { id: string }) {
         The first {plural(data.rows.length, 'row')}, exactly as written in the file
         {columns.length < data.columns.length && `, for the first ${columns.length} columns`}.
       </p>
-      <Wide>
+      <Wide tall>
         <table>
           <thead>
             <tr>

@@ -1,6 +1,6 @@
 # Run format
 
-Status: draft for both of us to agree.
+Status: in use. The app reads these files as they are described here.
 
 This is what the engine saves after training, for the leaderboard, findings and report screens.
 Two examples come from the real engine, run on made-up houses, so label them as example data on any

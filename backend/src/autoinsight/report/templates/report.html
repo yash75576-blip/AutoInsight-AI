@@ -20,6 +20,7 @@
   .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   tr.best td { font-weight: 600; }
   .note { border: 1px solid #b9c4cc; padding: .6rem .9rem; margin: 1rem 0; }
+  .tests { min-width: 17rem; }
   code { font-size: .875em; overflow-wrap: anywhere; }
   @media print { body { padding: 0; max-width: none; } h2, h3 { break-after: avoid; }
                  table, .note { break-inside: avoid; } }
@@ -77,7 +78,7 @@ scores less trustworthy, because the better one may be luck.</p>
 <thead><tr><th>Model</th><th>Opened</th>{% for metric in metrics %}<th class="n">{{ metric | metric }}</th>{% endfor %}</tr></thead>
 <tbody>
 {% for opening in openings %}
-<tr><td>{{ opening.model | model }}</td><td>{{ opening.opened_at }}</td>
+<tr><td>{{ opening.model | model }}</td><td>{{ opening.opened_at | replace("T", " ") | replace("+00:00", " UTC") }}</td>
 {% for metric in metrics %}<td class="n">{{ opening.scores[metric] | number }}</td>{% endfor %}</tr>
 {% endfor %}
 </tbody></table></div>
@@ -116,7 +117,7 @@ value is known when a prediction is made.</p>
 {% if finding.rows %}<p>Lines in your file, usually, with the header as line 1:
 {% for row in finding.rows %}{{ row + 2 }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
 <div class="wide"><table>
-<thead><tr><th>What was tried</th><th>Did the problem go away?</th><th>Tests (p-value)</th></tr></thead>
+<thead><tr><th>What was tried</th><th>Did the problem go away?</th><th class="tests">Tests (p-value)</th></tr></thead>
 <tbody>
 <tr><td>Nothing yet</td><td></td><td>{% for test in finding.tests %}{{ test.name }}: {{ test.p_value | p_value if test.p_value is not none else test.statistic | number }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td></tr>
 {% for remedy in finding.remedies %}

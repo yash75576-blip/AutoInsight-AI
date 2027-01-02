@@ -1,5 +1,5 @@
 import pytest
-from app_helpers import CSV, houses, open_app, upload
+from app_helpers import houses, open_app, upload
 
 from autoinsight.api import datasets
 from autoinsight.engine.loading import load_csv
@@ -67,12 +67,11 @@ def test_a_file_name_cannot_choose_a_folder(app):
 
 def test_other_websites_cannot_use_the_app(app):
     assert app.get("/api/datasets", headers={"host": "evil.example"}).status_code == 400
-    form = {**CSV, "content-type": "text/plain"}  # the kind any website can send without asking
-    answer = app.post("/api/datasets?filename=a.csv", content=b"a\n1\n", headers=form)
-    assert answer.status_code == 415
-    plain = {"content-type": "text/plain"}
-    answer = app.post("/api/datasets/1/runs", content=b'{"target": "a"}', headers=plain)
-    assert answer.status_code == 422
+    for origin in ("https://evil.example", "null"):
+        assert app.post("/api/runs/1/cancel", headers={"origin": origin}).status_code == 403
+    # Our own pages, built or from Vite. The run does not exist, but the request gets through.
+    for origin in ("http://127.0.0.1:8000", "http://localhost:5173"):
+        assert app.post("/api/runs/1/cancel", headers={"origin": origin}).status_code == 404
 
 
 def test_changing_one_type_gives_the_same_profile_as_starting_again(app, dataset, tmp_path):

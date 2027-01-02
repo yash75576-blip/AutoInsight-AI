@@ -8,15 +8,13 @@ from fastapi.testclient import TestClient
 
 from autoinsight.api.app import create_app
 
-CSV = {"content-type": "text/csv"}
-
 
 def open_app(root) -> TestClient:
     return TestClient(create_app(root), base_url="http://127.0.0.1")
 
 
 def upload(app: TestClient, content: bytes, name: str = "houses.csv"):
-    return app.post("/api/datasets", params={"filename": name}, content=content, headers=CSV)
+    return app.post("/api/datasets", params={"filename": name}, content=content)
 
 
 def houses(n: int = 200) -> bytes:

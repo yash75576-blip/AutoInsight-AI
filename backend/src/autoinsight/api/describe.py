@@ -29,6 +29,7 @@ def describe_run(store: Store, db: Session, run: Run) -> dict:
         "created_at": run.created_at,
         "worker": store.worker_is_alive(db),
         "job": {
+            "id": job.id,
             "kind": job.kind,
             "status": job.status,
             "model": job.model,
