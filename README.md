@@ -131,5 +131,5 @@ Python, FastAPI, SQLite, scikit-learn, LightGBM, statsmodels, React, TypeScript
 ## Team
 
 - Yash: engine, models, statistical diagnostics and app
-- Yash's teammate: design and final run of Study A, its rival methods, scoring code
+- Yashasvi Sharma: design and final run of Study A, its rival methods, scoring code
   and test data, and the comparison with existing platforms
